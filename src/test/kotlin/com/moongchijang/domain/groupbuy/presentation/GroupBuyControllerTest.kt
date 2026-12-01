@@ -5,9 +5,15 @@ import com.moongchijang.domain.groupbuy.application.GroupBuyViewerService
 import com.moongchijang.domain.groupbuy.application.TogetherBuyParticipationCommandService
 import com.moongchijang.domain.groupbuy.application.TogetherBuyParticipantRosterQueryService
 import com.moongchijang.domain.groupbuy.application.TogetherBuyConfirmationCommandService
+import com.moongchijang.domain.groupbuy.application.TogetherBuyConfirmationDecisionCommandService
 import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyConfirmationRequest
 import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyConfirmationRequestStatus
 import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyConfirmationResponse
+import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyConfirmationDecisionRequest
+import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyConfirmationStatus
+import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyParticipantRole
+import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyParticipationResponse
+import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyParticipationStatus
 import com.moongchijang.domain.groupbuy.application.TogetherBuyRoomCommandService
 import com.moongchijang.domain.groupbuy.application.dto.GroupBuyViewerCountResponse
 import com.moongchijang.domain.user.domain.entity.UserRole
@@ -28,6 +34,7 @@ class GroupBuyControllerTest {
     private val togetherBuyParticipationCommandService: TogetherBuyParticipationCommandService = Mockito.mock(TogetherBuyParticipationCommandService::class.java)
     private val togetherBuyParticipantRosterQueryService: TogetherBuyParticipantRosterQueryService = Mockito.mock(TogetherBuyParticipantRosterQueryService::class.java)
     private val togetherBuyConfirmationCommandService: TogetherBuyConfirmationCommandService = Mockito.mock(TogetherBuyConfirmationCommandService::class.java)
+    private val togetherBuyConfirmationDecisionCommandService: TogetherBuyConfirmationDecisionCommandService = Mockito.mock(TogetherBuyConfirmationDecisionCommandService::class.java)
     private val controller = GroupBuyController(
         groupBuyService,
         groupBuyViewerService,
@@ -35,6 +42,7 @@ class GroupBuyControllerTest {
         togetherBuyParticipationCommandService,
         togetherBuyParticipantRosterQueryService,
         togetherBuyConfirmationCommandService,
+        togetherBuyConfirmationDecisionCommandService,
     )
 
     @Test
@@ -134,6 +142,29 @@ class GroupBuyControllerTest {
         val result = controller.requestTogetherBuyConfirmation(105L, principal, request)
 
         assertEquals(201, result.statusCode.value())
+        assertEquals(response, result.body?.data)
+    }
+
+    @Test
+    fun `참여자가 최종 확약하면 200을 반환한다`() {
+        val principal = CustomUserPrincipal(id = 78L, email = "participant@example.com", role = UserRole.BUYER)
+        val request = TogetherBuyConfirmationDecisionRequest(confirmed = true)
+        val response = TogetherBuyParticipationResponse(
+            participationId = 3L,
+            userId = 78L,
+            nickname = "참여자",
+            role = TogetherBuyParticipantRole.PARTICIPANT,
+            status = TogetherBuyParticipationStatus.JOINED,
+            quantity = 2,
+            productAmount = 12_000,
+            confirmationStatus = TogetherBuyConfirmationStatus.CONFIRMED,
+            quantityAdjusted = false,
+        )
+        Mockito.`when`(togetherBuyConfirmationDecisionCommandService.decide(105L, 78L, request)).thenReturn(response)
+
+        val result = controller.decideTogetherBuyConfirmation(105L, principal, request)
+
+        assertEquals(200, result.statusCode.value())
         assertEquals(response, result.body?.data)
     }
 }

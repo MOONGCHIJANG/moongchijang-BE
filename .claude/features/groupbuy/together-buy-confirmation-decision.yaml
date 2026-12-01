@@ -1,0 +1,34 @@
+meta:
+  id: TOGETHER_BUY_CONFIRMATION_DECISION
+  domain: groupbuy
+  status: implemented
+  priority: high
+  code_paths:
+    - src/main/kotlin/com/moongchijang/domain/groupbuy/presentation/GroupBuyController.kt
+    - src/main/kotlin/com/moongchijang/domain/groupbuy/application/TogetherBuyConfirmationDecisionCommandService.kt
+    - src/main/kotlin/com/moongchijang/domain/groupbuy/application/TogetherBuyConfirmationExpirationService.kt
+  openapi_paths:
+    - PUT /api/v1/group-buys/{groupBuyId}/participation/confirmation
+  related_requirements:
+    - "4.1"
+
+overview:
+  summary: 참여자가 확약 또는 불참을 응답하고, 마감된 미응답 참여자를 서버가 자동 제외한다.
+
+business_rules:
+  - 확약 요청 상태의 참여자만 마감 전 응답할 수 있다.
+  - 확약은 참여·확약 이력을 CONFIRMED로 전이한다.
+  - 불참은 참여를 CANCELLED와 DECLINED로 전이하고 방 현재 수량을 즉시 차감한다.
+  - 확약 마감 뒤 REQUESTED 이력만 주기 배치가 AUTO_EXCLUDED로 전이하고 수량을 재계산한다.
+  - 참여자 응답과 만료 배치는 방 비관 잠금으로 수량 경쟁을 직렬화한다.
+
+error_cases:
+  - GROUPBUY_NOT_FOUND
+  - PARTICIPATION_NOT_FOUND
+  - GROUPBUY_CONFIRMATION_RESPONSE_NOT_AVAILABLE
+  - GROUPBUY_CONFIRMATION_EXPIRED
+
+testing_strategy:
+  unit:
+    - TogetherBuyConfirmationDecisionCommandServiceTest 확약·불참·마감·상태 검증
+    - TogetherBuyConfirmationExpirationServiceTest 미응답 자동 제외·수량 재계산 검증

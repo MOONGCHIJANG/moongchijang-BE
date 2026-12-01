@@ -139,4 +139,25 @@ class Participation(
         confirmedAt = null
         excludedAt = null
     }
+
+    fun confirmConfirmation(confirmedAt: LocalDateTime) {
+        require(confirmationStatus == ParticipationConfirmationStatus.REQUESTED) { "확약 요청 상태가 아닙니다." }
+        confirmationStatus = ParticipationConfirmationStatus.CONFIRMED
+        this.confirmedAt = confirmedAt
+    }
+
+    fun declineConfirmation(cancelledAt: LocalDateTime) {
+        require(confirmationStatus == ParticipationConfirmationStatus.REQUESTED) { "확약 요청 상태가 아닙니다." }
+        confirmationStatus = ParticipationConfirmationStatus.DECLINED
+        status = ParticipationStatus.CANCELLED
+        this.cancelledAt = cancelledAt
+    }
+
+    fun excludeUnconfirmed(excludedAt: LocalDateTime) {
+        require(confirmationStatus == ParticipationConfirmationStatus.REQUESTED) { "확약 요청 상태가 아닙니다." }
+        confirmationStatus = ParticipationConfirmationStatus.AUTO_EXCLUDED
+        status = ParticipationStatus.CANCELLED
+        this.excludedAt = excludedAt
+        cancelledAt = excludedAt
+    }
 }
