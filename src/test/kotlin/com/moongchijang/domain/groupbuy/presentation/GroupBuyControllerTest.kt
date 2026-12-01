@@ -6,6 +6,7 @@ import com.moongchijang.domain.groupbuy.application.TogetherBuyParticipationComm
 import com.moongchijang.domain.groupbuy.application.TogetherBuyParticipantRosterQueryService
 import com.moongchijang.domain.groupbuy.application.TogetherBuyConfirmationCommandService
 import com.moongchijang.domain.groupbuy.application.TogetherBuyConfirmationDecisionCommandService
+import com.moongchijang.domain.groupbuy.application.TogetherBuyDashboardQueryService
 import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyConfirmationRequest
 import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyConfirmationRequestStatus
 import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyConfirmationResponse
@@ -35,6 +36,7 @@ class GroupBuyControllerTest {
     private val togetherBuyParticipantRosterQueryService: TogetherBuyParticipantRosterQueryService = Mockito.mock(TogetherBuyParticipantRosterQueryService::class.java)
     private val togetherBuyConfirmationCommandService: TogetherBuyConfirmationCommandService = Mockito.mock(TogetherBuyConfirmationCommandService::class.java)
     private val togetherBuyConfirmationDecisionCommandService: TogetherBuyConfirmationDecisionCommandService = Mockito.mock(TogetherBuyConfirmationDecisionCommandService::class.java)
+    private val togetherBuyDashboardQueryService: TogetherBuyDashboardQueryService = Mockito.mock(TogetherBuyDashboardQueryService::class.java)
     private val controller = GroupBuyController(
         groupBuyService,
         groupBuyViewerService,
@@ -43,6 +45,7 @@ class GroupBuyControllerTest {
         togetherBuyParticipantRosterQueryService,
         togetherBuyConfirmationCommandService,
         togetherBuyConfirmationDecisionCommandService,
+        togetherBuyDashboardQueryService,
     )
 
     @Test
