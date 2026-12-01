@@ -3610,6 +3610,37 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/group-buys/{groupBuyId}/pickup:
+    put:
+      tags: [GroupBuy]
+      summary: 함께 사기 방 픽업 일시 변경
+      description: 결제와 최종 확약 요청 전까지 총대가 매장 정책상 선택 가능한 픽업 일시로 변경한다. 결제 마감도 새 픽업일 기준으로 다시 계산한다.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/GroupBuyId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TogetherBuyPickupScheduleChangeRequest'
+      responses:
+        '200':
+          description: 변경된 픽업 일시와 결제 마감
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseTogetherBuyPickupScheduleChange'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
   /api/v1/group-buys/{groupBuyId}/participation:
     put:
       tags: [Participation]
@@ -8958,6 +8989,42 @@ components:
         pickupDate:
           type: string
           format: date
+
+    TogetherBuyPickupScheduleChangeRequest:
+      type: object
+      required: [pickupDate, pickupSlotStart, pickupSlotEnd]
+      properties:
+        pickupDate:
+          type: string
+          format: date
+        pickupSlotStart:
+          type: string
+          format: time
+        pickupSlotEnd:
+          type: string
+          format: time
+
+    TogetherBuyPickupScheduleChange:
+      type: object
+      required: [groupBuyId, pickup, paymentDeadline]
+      properties:
+        groupBuyId:
+          type: integer
+          format: int64
+        pickup:
+          $ref: '#/components/schemas/TogetherBuyPickup'
+        paymentDeadline:
+          type: string
+          format: date-time
+
+    ApiResponseTogetherBuyPickupScheduleChange:
+      type: object
+      required: [success, data, error]
+      properties:
+        success: { type: boolean, example: true }
+        data:
+          $ref: '#/components/schemas/TogetherBuyPickupScheduleChange'
+        error: { nullable: true, example: null }
         pickupSlotStart:
           type: string
           format: time

@@ -166,6 +166,21 @@ class GroupBuy(
         confirmationDeadline = deadline
     }
 
+    fun changePickupSchedule(
+        pickupDate: LocalDate,
+        pickupTimeStart: LocalTime,
+        pickupTimeEnd: LocalTime,
+        paymentDeadline: LocalDateTime,
+    ) {
+        requireStatus(GroupBuyStatus.IN_PROGRESS)
+        require(confirmationDeadline == null) { "최종 확약이 시작된 방은 픽업 일시를 변경할 수 없습니다." }
+        this.pickupDate = pickupDate
+        this.pickupTimeStart = pickupTimeStart
+        this.pickupTimeEnd = pickupTimeEnd
+        this.deadline = paymentDeadline
+        this.paymentDeadline = paymentDeadline
+    }
+
     fun isParticipantConfirmationRequested(): Boolean = confirmationDeadline != null
 
     fun transitionToAchieved(achievedAt: LocalDateTime = LocalDateTime.now(TimePolicy.STORAGE_ZONE_ID)) {
