@@ -9,6 +9,7 @@ import com.moongchijang.domain.groupbuy.application.TogetherBuyConfirmationDecis
 import com.moongchijang.domain.groupbuy.application.TogetherBuyDashboardQueryService
 import com.moongchijang.domain.groupbuy.application.TogetherBuyRoomCommandService
 import com.moongchijang.domain.groupbuy.application.TogetherBuyPickupScheduleCommandService
+import com.moongchijang.domain.groupbuy.application.TogetherBuyRoomDissolutionCommandService
 import com.moongchijang.domain.groupbuy.application.dto.GroupBuyDetailResponse
 import com.moongchijang.domain.groupbuy.application.dto.GroupBuyFeedFilter
 import com.moongchijang.domain.groupbuy.application.dto.GroupBuyFeedPageResponse
@@ -28,6 +29,7 @@ import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyConfirmationD
 import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyDashboardResponse
 import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyPickupScheduleChangeRequest
 import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyPickupScheduleChangeResponse
+import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyRoomDissolutionResponse
 import com.moongchijang.domain.store.domain.entity.DistrictType
 import com.moongchijang.global.exception.CustomException
 import com.moongchijang.global.exception.ErrorCode
@@ -73,6 +75,7 @@ class GroupBuyController(
     private val togetherBuyConfirmationDecisionCommandService: TogetherBuyConfirmationDecisionCommandService,
     private val togetherBuyDashboardQueryService: TogetherBuyDashboardQueryService,
     private val togetherBuyPickupScheduleCommandService: TogetherBuyPickupScheduleCommandService,
+    private val togetherBuyRoomDissolutionCommandService: TogetherBuyRoomDissolutionCommandService,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -197,6 +200,17 @@ class GroupBuyController(
         @Valid @RequestBody request: TogetherBuyPickupScheduleChangeRequest,
     ): ResponseEntity<ApiResponse<TogetherBuyPickupScheduleChangeResponse>> {
         val response = togetherBuyPickupScheduleCommandService.change(groupBuyId, principal.id, request)
+        return ResponseEntity.ok(ApiResponse.success(response))
+    }
+
+    @PostMapping("/{groupBuyId}/dissolution")
+    @RequireCurrentRole(UserRole.BUYER)
+    @Operation(summary = "함께 사기 방 해산")
+    fun dissolveTogetherBuyRoom(
+        @PathVariable groupBuyId: Long,
+        @AuthenticationPrincipal principal: CustomUserPrincipal,
+    ): ResponseEntity<ApiResponse<TogetherBuyRoomDissolutionResponse>> {
+        val response = togetherBuyRoomDissolutionCommandService.dissolve(groupBuyId, principal.id)
         return ResponseEntity.ok(ApiResponse.success(response))
     }
 

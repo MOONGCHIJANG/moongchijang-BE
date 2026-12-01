@@ -139,6 +139,12 @@ data class TogetherBuyPickupScheduleChangeResponse(
     val paymentDeadline: LocalDateTime,
 )
 
+data class TogetherBuyRoomDissolutionResponse(
+    val groupBuyId: Long,
+    val status: com.moongchijang.domain.groupbuy.domain.entity.GroupBuyStatus,
+    val dissolvedAt: LocalDateTime,
+)
+
 data class TogetherBuyProgressResponse(
     val totalQuantity: Int,
     val minQuantity: Int,
