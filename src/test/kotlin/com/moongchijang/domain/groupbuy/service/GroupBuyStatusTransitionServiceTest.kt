@@ -100,6 +100,12 @@ class GroupBuyStatusTransitionServiceTest {
         assertEquals(GroupBuyStatus.COMPLETED, achieved.status)
         verify(participationRepository).updateStatusByGroupBuyIdAndStatus(
             groupBuyId = 1L,
+            oldStatus = ParticipationStatus.PENDING,
+            newStatus = ParticipationStatus.CANCELLED,
+            cancelledAt = now
+        )
+        verify(participationRepository).updateStatusByGroupBuyIdAndStatus(
+            groupBuyId = 1L,
             oldStatus = ParticipationStatus.PAID_WAITING_GOAL,
             newStatus = ParticipationStatus.REFUND_PENDING,
             cancelledAt = now
