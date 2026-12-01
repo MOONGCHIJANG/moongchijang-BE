@@ -10,6 +10,7 @@ import com.moongchijang.domain.groupbuy.application.TogetherBuyDashboardQuerySer
 import com.moongchijang.domain.groupbuy.application.TogetherBuyRoomCommandService
 import com.moongchijang.domain.groupbuy.application.TogetherBuyPickupScheduleCommandService
 import com.moongchijang.domain.groupbuy.application.TogetherBuyRoomDissolutionCommandService
+import com.moongchijang.domain.groupbuy.application.TogetherBuyWaitingQueryService
 import com.moongchijang.domain.groupbuy.application.dto.GroupBuyDetailResponse
 import com.moongchijang.domain.groupbuy.application.dto.GroupBuyFeedFilter
 import com.moongchijang.domain.groupbuy.application.dto.GroupBuyFeedPageResponse
@@ -30,6 +31,7 @@ import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyDashboardResp
 import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyPickupScheduleChangeRequest
 import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyPickupScheduleChangeResponse
 import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyRoomDissolutionResponse
+import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyWaitingResponse
 import com.moongchijang.domain.store.domain.entity.DistrictType
 import com.moongchijang.global.exception.CustomException
 import com.moongchijang.global.exception.ErrorCode
@@ -76,6 +78,7 @@ class GroupBuyController(
     private val togetherBuyDashboardQueryService: TogetherBuyDashboardQueryService,
     private val togetherBuyPickupScheduleCommandService: TogetherBuyPickupScheduleCommandService,
     private val togetherBuyRoomDissolutionCommandService: TogetherBuyRoomDissolutionCommandService,
+    private val togetherBuyWaitingQueryService: TogetherBuyWaitingQueryService,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -213,6 +216,15 @@ class GroupBuyController(
         val response = togetherBuyRoomDissolutionCommandService.dissolve(groupBuyId, principal.id)
         return ResponseEntity.ok(ApiResponse.success(response))
     }
+
+    @GetMapping("/{groupBuyId}/waiting")
+    @RequireCurrentRole(UserRole.BUYER)
+    @Operation(summary = "함께 사기 참여 완료 대기 화면 조회")
+    fun getTogetherBuyWaiting(
+        @PathVariable groupBuyId: Long,
+        @AuthenticationPrincipal principal: CustomUserPrincipal,
+    ): ResponseEntity<ApiResponse<TogetherBuyWaitingResponse>> =
+        ResponseEntity.ok(ApiResponse.success(togetherBuyWaitingQueryService.getWaiting(groupBuyId, principal.id)))
 
     @GetMapping("/{groupBuyId}")
     @Operation(summary = "공구 상세 조회")
