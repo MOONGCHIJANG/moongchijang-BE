@@ -39,8 +39,27 @@ class ParticipationConfirmation(
     var id: Long = 0L,
 ) : BaseEntity()
 
+fun ParticipationConfirmation.confirm(respondedAt: LocalDateTime) {
+    require(status == ParticipationConfirmationHistoryStatus.REQUESTED) { "확약 요청 이력이 아닙니다." }
+    status = ParticipationConfirmationHistoryStatus.CONFIRMED
+    this.respondedAt = respondedAt
+}
+
+fun ParticipationConfirmation.decline(respondedAt: LocalDateTime) {
+    require(status == ParticipationConfirmationHistoryStatus.REQUESTED) { "확약 요청 이력이 아닙니다." }
+    status = ParticipationConfirmationHistoryStatus.DECLINED
+    this.respondedAt = respondedAt
+}
+
+fun ParticipationConfirmation.autoExclude(excludedAt: LocalDateTime) {
+    require(status == ParticipationConfirmationHistoryStatus.REQUESTED) { "확약 요청 이력이 아닙니다." }
+    status = ParticipationConfirmationHistoryStatus.AUTO_EXCLUDED
+    respondedAt = excludedAt
+}
+
 enum class ParticipationConfirmationHistoryStatus {
     REQUESTED,
     CONFIRMED,
     AUTO_EXCLUDED,
+    DECLINED,
 }

@@ -18,6 +18,7 @@ data class TogetherBuyParticipationResponse(
     val productAmount: Int,
     val confirmationStatus: TogetherBuyConfirmationStatus,
     val quantityAdjusted: Boolean,
+    val minimumQuantityMet: Boolean? = null,
 )
 
 data class TogetherBuyParticipantRosterResponse(
@@ -32,6 +33,7 @@ enum class TogetherBuyParticipantRole {
 
 enum class TogetherBuyParticipationStatus {
     JOINED,
+    CANCELLED,
 }
 
 enum class TogetherBuyConfirmationStatus {
@@ -46,5 +48,6 @@ fun ParticipationConfirmationStatus.toTogetherBuyConfirmationStatus(): TogetherB
     ParticipationConfirmationStatus.NOT_REQUESTED -> TogetherBuyConfirmationStatus.NOT_REQUESTED
     ParticipationConfirmationStatus.REQUESTED -> TogetherBuyConfirmationStatus.PENDING
     ParticipationConfirmationStatus.CONFIRMED -> TogetherBuyConfirmationStatus.CONFIRMED
+    ParticipationConfirmationStatus.DECLINED -> TogetherBuyConfirmationStatus.DECLINED
     ParticipationConfirmationStatus.AUTO_EXCLUDED -> TogetherBuyConfirmationStatus.EXCLUDED
 }

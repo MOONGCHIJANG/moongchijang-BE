@@ -4,5 +4,6 @@ enum class ParticipationConfirmationStatus {
     NOT_REQUESTED,
     REQUESTED,
     CONFIRMED,
+    DECLINED,
     AUTO_EXCLUDED,
 }

@@ -128,6 +128,8 @@ enum class ErrorCode(val code: Int, val message: String, val httpStatus: Int) {
     GROUPBUY_CONFIRMATION_ALREADY_REQUESTED(409_311, "이미 최종 확약을 요청한 방입니다.", 409),
     GROUPBUY_CONFIRMATION_IN_PROGRESS(409_312, "최종 확약 진행 중에는 참여 수량을 변경하거나 취소할 수 없습니다.", 409),
     GROUPBUY_CONFIRMATION_DEADLINE_INVALID(400_309, "최종 확약 마감 시각이 올바르지 않습니다.", 400),
+    GROUPBUY_CONFIRMATION_RESPONSE_NOT_AVAILABLE(409_313, "최종 확약 응답을 처리할 수 없습니다.", 409),
+    GROUPBUY_CONFIRMATION_EXPIRED(409_314, "최종 확약 마감 시각이 지났습니다.", 409),
 
     // Payment(350~399)
     PAYMENT_INVALID_QUANTITY(400_350, "참여 수량이 올바르지 않습니다.", 400),

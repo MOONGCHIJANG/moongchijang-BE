@@ -6,6 +6,10 @@ data class TogetherBuyConfirmationRequest(
     val confirmationDeadline: LocalDateTime? = null,
 )
 
+data class TogetherBuyConfirmationDecisionRequest(
+    val confirmed: Boolean,
+)
+
 data class TogetherBuyConfirmationResponse(
     val groupBuyId: Long,
     val status: TogetherBuyConfirmationRequestStatus,
