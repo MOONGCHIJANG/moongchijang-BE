@@ -6,6 +6,7 @@ import com.moongchijang.domain.groupbuy.application.TogetherBuyParticipationComm
 import com.moongchijang.domain.groupbuy.application.TogetherBuyParticipantRosterQueryService
 import com.moongchijang.domain.groupbuy.application.TogetherBuyConfirmationCommandService
 import com.moongchijang.domain.groupbuy.application.TogetherBuyConfirmationDecisionCommandService
+import com.moongchijang.domain.groupbuy.application.TogetherBuyDashboardQueryService
 import com.moongchijang.domain.groupbuy.application.TogetherBuyRoomCommandService
 import com.moongchijang.domain.groupbuy.application.dto.GroupBuyDetailResponse
 import com.moongchijang.domain.groupbuy.application.dto.GroupBuyFeedFilter
@@ -23,6 +24,7 @@ import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyParticipantRo
 import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyConfirmationRequest
 import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyConfirmationResponse
 import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyConfirmationDecisionRequest
+import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyDashboardResponse
 import com.moongchijang.domain.store.domain.entity.DistrictType
 import com.moongchijang.global.exception.CustomException
 import com.moongchijang.global.exception.ErrorCode
@@ -66,6 +68,7 @@ class GroupBuyController(
     private val togetherBuyParticipantRosterQueryService: TogetherBuyParticipantRosterQueryService,
     private val togetherBuyConfirmationCommandService: TogetherBuyConfirmationCommandService,
     private val togetherBuyConfirmationDecisionCommandService: TogetherBuyConfirmationDecisionCommandService,
+    private val togetherBuyDashboardQueryService: TogetherBuyDashboardQueryService,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -167,6 +170,17 @@ class GroupBuyController(
         @Valid @RequestBody request: TogetherBuyConfirmationDecisionRequest,
     ): ResponseEntity<ApiResponse<TogetherBuyParticipationResponse>> {
         val response = togetherBuyConfirmationDecisionCommandService.decide(groupBuyId, principal.id, request)
+        return ResponseEntity.ok(ApiResponse.success(response))
+    }
+
+    @GetMapping("/{groupBuyId}/dashboard")
+    @RequireCurrentRole(UserRole.BUYER)
+    @Operation(summary = "함께 사기 방 모집 현황 대시보드 조회")
+    fun getTogetherBuyDashboard(
+        @PathVariable groupBuyId: Long,
+        @AuthenticationPrincipal principal: CustomUserPrincipal,
+    ): ResponseEntity<ApiResponse<TogetherBuyDashboardResponse>> {
+        val response = togetherBuyDashboardQueryService.getDashboard(groupBuyId, principal.id)
         return ResponseEntity.ok(ApiResponse.success(response))
     }
 

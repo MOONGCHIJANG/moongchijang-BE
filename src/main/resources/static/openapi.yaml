@@ -3589,6 +3589,27 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/group-buys/{groupBuyId}/dashboard:
+    get:
+      tags: [GroupBuy]
+      summary: 함께 사기 방 모집 현황 대시보드 조회
+      description: 총대 또는 활성 참여자가 현재·최소·최대·남은 수량과 확약 진행 상태를 조회한다.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/GroupBuyId'
+      responses:
+        '200':
+          description: 방 모집 현황
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseTogetherBuyDashboard'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /api/v1/group-buys/{groupBuyId}/participation:
     put:
       tags: [Participation]
@@ -9281,6 +9302,30 @@ components:
         success: { type: boolean, example: true }
         data:
           $ref: '#/components/schemas/TogetherBuyParticipantRoster'
+        error: { nullable: true, example: null }
+
+    TogetherBuyDashboard:
+      type: object
+      required: [groupBuyId, organizerUserId, totalQuantity, minQuantity, maxQuantity, remainingQuantity, minimumQuantityMet, confirmationRequested]
+      properties:
+        groupBuyId: { type: integer, format: int64 }
+        organizerUserId: { type: integer, format: int64 }
+        totalQuantity: { type: integer, minimum: 0 }
+        minQuantity: { type: integer, minimum: 1 }
+        maxQuantity: { type: integer, minimum: 1 }
+        remainingQuantity: { type: integer, minimum: 0 }
+        minimumQuantityMet: { type: boolean }
+        confirmationRequested: { type: boolean }
+        confirmationDeadline: { type: string, format: date-time, nullable: true }
+        paymentDeadline: { type: string, format: date-time, nullable: true }
+
+    ApiResponseTogetherBuyDashboard:
+      type: object
+      required: [success, data, error]
+      properties:
+        success: { type: boolean, example: true }
+        data:
+          $ref: '#/components/schemas/TogetherBuyDashboard'
         error: { nullable: true, example: null }
 
     TogetherBuyConfirmationRequest:
