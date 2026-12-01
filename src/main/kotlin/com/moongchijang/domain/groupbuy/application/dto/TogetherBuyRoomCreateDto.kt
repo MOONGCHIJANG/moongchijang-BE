@@ -122,6 +122,23 @@ data class TogetherBuyPickupResponse(
     val address: String,
 )
 
+data class TogetherBuyPickupScheduleChangeRequest(
+    @field:NotNull
+    val pickupDate: LocalDate,
+
+    @field:NotNull
+    val pickupSlotStart: LocalTime,
+
+    @field:NotNull
+    val pickupSlotEnd: LocalTime,
+)
+
+data class TogetherBuyPickupScheduleChangeResponse(
+    val groupBuyId: Long,
+    val pickup: TogetherBuyPickupResponse,
+    val paymentDeadline: LocalDateTime,
+)
+
 data class TogetherBuyProgressResponse(
     val totalQuantity: Int,
     val minQuantity: Int,
