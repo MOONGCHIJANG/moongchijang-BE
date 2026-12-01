@@ -19,7 +19,11 @@ import com.moongchijang.domain.groupbuy.application.TogetherBuyRoomCommandServic
 import com.moongchijang.domain.groupbuy.application.TogetherBuyPickupScheduleCommandService
 import com.moongchijang.domain.groupbuy.application.TogetherBuyRoomDissolutionCommandService
 import com.moongchijang.domain.groupbuy.application.TogetherBuyWaitingQueryService
+import com.moongchijang.domain.groupbuy.application.TogetherBuyRoomEntryQueryService
 import com.moongchijang.domain.groupbuy.application.dto.GroupBuyViewerCountResponse
+import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyRoomAlternativeAction
+import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyRoomEntryResponse
+import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyRoomEntryStatus
 import com.moongchijang.domain.user.domain.entity.UserRole
 import com.moongchijang.security.principal.CustomUserPrincipal
 import jakarta.servlet.http.Cookie
@@ -43,6 +47,7 @@ class GroupBuyControllerTest {
     private val togetherBuyPickupScheduleCommandService: TogetherBuyPickupScheduleCommandService = Mockito.mock(TogetherBuyPickupScheduleCommandService::class.java)
     private val togetherBuyRoomDissolutionCommandService: TogetherBuyRoomDissolutionCommandService = Mockito.mock(TogetherBuyRoomDissolutionCommandService::class.java)
     private val togetherBuyWaitingQueryService: TogetherBuyWaitingQueryService = Mockito.mock(TogetherBuyWaitingQueryService::class.java)
+    private val togetherBuyRoomEntryQueryService: TogetherBuyRoomEntryQueryService = Mockito.mock(TogetherBuyRoomEntryQueryService::class.java)
     private val controller = GroupBuyController(
         groupBuyService,
         groupBuyViewerService,
@@ -55,6 +60,7 @@ class GroupBuyControllerTest {
         togetherBuyPickupScheduleCommandService,
         togetherBuyRoomDissolutionCommandService,
         togetherBuyWaitingQueryService,
+        togetherBuyRoomEntryQueryService,
     )
 
     @Test
@@ -175,6 +181,24 @@ class GroupBuyControllerTest {
         Mockito.`when`(togetherBuyConfirmationDecisionCommandService.decide(105L, 78L, request)).thenReturn(response)
 
         val result = controller.decideTogetherBuyConfirmation(105L, principal, request)
+
+        assertEquals(200, result.statusCode.value())
+        assertEquals(response, result.body?.data)
+    }
+
+    @Test
+    fun `비로그인 사용자도 종료 방 링크 진입 상태를 조회한다`() {
+        val response = TogetherBuyRoomEntryResponse(
+            groupBuyId = 106L,
+            entryStatus = TogetherBuyRoomEntryStatus.EXPIRED,
+            alternativeActions = listOf(
+                TogetherBuyRoomAlternativeAction.CREATE_TOGETHER_BUY,
+                TogetherBuyRoomAlternativeAction.BUY_ALONE,
+            ),
+        )
+        Mockito.`when`(togetherBuyRoomEntryQueryService.getEntryStatus(106L)).thenReturn(response)
+
+        val result = controller.getTogetherBuyRoomEntryStatus(106L)
 
         assertEquals(200, result.statusCode.value())
         assertEquals(response, result.body?.data)
