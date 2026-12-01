@@ -3641,6 +3641,29 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
 
+  /api/v1/group-buys/{groupBuyId}/dissolution:
+    post:
+      tags: [GroupBuy]
+      summary: 함께 사기 방 해산
+      description: 결제와 최종 확약 요청 전까지 총대가 방을 해산한다. 해산된 방은 종료 상태가 된다.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/GroupBuyId'
+      responses:
+        '200':
+          description: 방 해산 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseTogetherBuyRoomDissolution'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
   /api/v1/group-buys/{groupBuyId}/participation:
     put:
       tags: [Participation]
@@ -9024,6 +9047,23 @@ components:
         success: { type: boolean, example: true }
         data:
           $ref: '#/components/schemas/TogetherBuyPickupScheduleChange'
+        error: { nullable: true, example: null }
+
+    TogetherBuyRoomDissolution:
+      type: object
+      required: [groupBuyId, status, dissolvedAt]
+      properties:
+        groupBuyId: { type: integer, format: int64 }
+        status: { type: string, enum: [CLOSED] }
+        dissolvedAt: { type: string, format: date-time }
+
+    ApiResponseTogetherBuyRoomDissolution:
+      type: object
+      required: [success, data, error]
+      properties:
+        success: { type: boolean, example: true }
+        data:
+          $ref: '#/components/schemas/TogetherBuyRoomDissolution'
         error: { nullable: true, example: null }
         pickupSlotStart:
           type: string
