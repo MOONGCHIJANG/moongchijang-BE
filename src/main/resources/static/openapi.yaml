@@ -3682,6 +3682,22 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /api/v1/group-buys/{groupBuyId}/entry-status:
+    get:
+      tags: [GroupBuy]
+      summary: 함께 사기 링크 진입 상태 조회
+      description: 최대 수량 도달, 결제 잠금, 결제 마감 경과 또는 종료된 방에 진입했을 때 상태와 대체 행동 CTA를 반환한다. 로그인 없이 조회할 수 있다.
+      parameters:
+        - $ref: '#/components/parameters/GroupBuyId'
+      responses:
+        '200':
+          description: 링크 진입 상태
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseTogetherBuyRoomEntry'
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /api/v1/group-buys/{groupBuyId}/participation:
     put:
       tags: [Participation]
@@ -9106,6 +9122,30 @@ components:
       properties:
         success: { type: boolean, example: true }
         data: { $ref: '#/components/schemas/TogetherBuyWaiting' }
+        error: { nullable: true, example: null }
+
+    TogetherBuyRoomEntry:
+      type: object
+      required: [groupBuyId, entryStatus, alternativeActions]
+      properties:
+        groupBuyId: { type: integer, format: int64 }
+        entryStatus:
+          type: string
+          enum: [OPEN, FULL, PAYMENT_LOCKED, EXPIRED, CLOSED]
+          description: OPEN은 정상 진입 가능 상태이고, 나머지는 상태 안내 화면을 노출해야 하는 상태다.
+        alternativeActions:
+          type: array
+          description: 상태 안내 화면에서 노출할 대체 행동 CTA다. OPEN이면 빈 배열이다.
+          items:
+            type: string
+            enum: [CREATE_TOGETHER_BUY, BUY_ALONE]
+
+    ApiResponseTogetherBuyRoomEntry:
+      type: object
+      required: [success, data, error]
+      properties:
+        success: { type: boolean, example: true }
+        data: { $ref: '#/components/schemas/TogetherBuyRoomEntry' }
         error: { nullable: true, example: null }
         pickupSlotStart:
           type: string
