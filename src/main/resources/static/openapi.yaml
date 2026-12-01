@@ -3664,6 +3664,24 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
 
+  /api/v1/group-buys/{groupBuyId}/waiting:
+    get:
+      tags: [GroupBuy]
+      summary: 함께 사기 참여 완료 대기 화면 조회
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/GroupBuyId'
+      responses:
+        '200':
+          description: 참여자 대기 화면 정보
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseTogetherBuyWaiting'
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /api/v1/group-buys/{groupBuyId}/participation:
     put:
       tags: [Participation]
@@ -9064,6 +9082,30 @@ components:
         success: { type: boolean, example: true }
         data:
           $ref: '#/components/schemas/TogetherBuyRoomDissolution'
+        error: { nullable: true, example: null }
+
+    TogetherBuyWaiting:
+      type: object
+      required: [groupBuyId, quantity, amount, pickupDate, pickupTimeStart, pickupTimeEnd, status, totalQuantity, minQuantity, maxQuantity]
+      properties:
+        groupBuyId: { type: integer, format: int64 }
+        quantity: { type: integer }
+        amount: { type: integer }
+        pickupDate: { type: string, format: date }
+        pickupTimeStart: { type: string, format: time }
+        pickupTimeEnd: { type: string, format: time }
+        status: { type: string }
+        totalQuantity: { type: integer }
+        minQuantity: { type: integer }
+        maxQuantity: { type: integer }
+        paymentDeadline: { type: string, format: date-time, nullable: true }
+
+    ApiResponseTogetherBuyWaiting:
+      type: object
+      required: [success, data, error]
+      properties:
+        success: { type: boolean, example: true }
+        data: { $ref: '#/components/schemas/TogetherBuyWaiting' }
         error: { nullable: true, example: null }
         pickupSlotStart:
           type: string

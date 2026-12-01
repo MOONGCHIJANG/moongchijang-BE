@@ -18,6 +18,7 @@ import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyParticipation
 import com.moongchijang.domain.groupbuy.application.TogetherBuyRoomCommandService
 import com.moongchijang.domain.groupbuy.application.TogetherBuyPickupScheduleCommandService
 import com.moongchijang.domain.groupbuy.application.TogetherBuyRoomDissolutionCommandService
+import com.moongchijang.domain.groupbuy.application.TogetherBuyWaitingQueryService
 import com.moongchijang.domain.groupbuy.application.dto.GroupBuyViewerCountResponse
 import com.moongchijang.domain.user.domain.entity.UserRole
 import com.moongchijang.security.principal.CustomUserPrincipal
@@ -41,6 +42,7 @@ class GroupBuyControllerTest {
     private val togetherBuyDashboardQueryService: TogetherBuyDashboardQueryService = Mockito.mock(TogetherBuyDashboardQueryService::class.java)
     private val togetherBuyPickupScheduleCommandService: TogetherBuyPickupScheduleCommandService = Mockito.mock(TogetherBuyPickupScheduleCommandService::class.java)
     private val togetherBuyRoomDissolutionCommandService: TogetherBuyRoomDissolutionCommandService = Mockito.mock(TogetherBuyRoomDissolutionCommandService::class.java)
+    private val togetherBuyWaitingQueryService: TogetherBuyWaitingQueryService = Mockito.mock(TogetherBuyWaitingQueryService::class.java)
     private val controller = GroupBuyController(
         groupBuyService,
         groupBuyViewerService,
@@ -52,6 +54,7 @@ class GroupBuyControllerTest {
         togetherBuyDashboardQueryService,
         togetherBuyPickupScheduleCommandService,
         togetherBuyRoomDissolutionCommandService,
+        togetherBuyWaitingQueryService,
     )
 
     @Test
