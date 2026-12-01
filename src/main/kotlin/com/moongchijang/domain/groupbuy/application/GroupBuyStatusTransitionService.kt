@@ -94,7 +94,7 @@ class GroupBuyStatusTransitionService(
             when (groupBuy.status) {
                 GroupBuyStatus.IN_PROGRESS -> {
                     groupBuy.transitionToFailedByDeadline(now)
-                    markParticipationsRefundPending(groupBuy.id, now)
+                    closeParticipationsAfterRecruitmentDeadline(groupBuy.id, now)
                     val participantUserIds = participationRepository.findDistinctUserIdsByGroupBuyId(groupBuy.id)
                     publishApplyGroupBuyFailedEvent(groupBuy.id, participantUserIds, now)
                     publishOwnerGroupBuyFailedEvent(
@@ -145,7 +145,15 @@ class GroupBuyStatusTransitionService(
         )
     }
 
-    private fun markParticipationsRefundPending(groupBuyId: Long, cancelledAt: LocalDateTime) {
+    private fun closeParticipationsAfterRecruitmentDeadline(groupBuyId: Long, cancelledAt: LocalDateTime) {
+        // V2 함께 사기는 결제 전 모집 마감이므로 참여 내역을 취소 처리하며 환불 대상을 만들지 않는다.
+        participationRepository.updateStatusByGroupBuyIdAndStatus(
+            groupBuyId = groupBuyId,
+            oldStatus = ParticipationStatus.PENDING,
+            newStatus = ParticipationStatus.CANCELLED,
+            cancelledAt = cancelledAt
+        )
+        // 기존 선결제 공구 데이터는 종전 환불 대기 전이 규칙을 유지한다.
         participationRepository.updateStatusByGroupBuyIdAndStatus(
             groupBuyId = groupBuyId,
             oldStatus = ParticipationStatus.PAID_WAITING_GOAL,
