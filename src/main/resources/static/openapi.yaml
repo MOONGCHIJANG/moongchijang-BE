@@ -192,7 +192,8 @@ paths:
       tags: [Organizer]
       summary: 총대 정산 계좌 예금주 확인
       description: |
-        은행과 계좌번호로 예금주명을 조회해 가입자 실명과 일치하는지 검증한다.
+        총대 등록 단계에서 입력한 본인 실명(`accountHolderName`)을 비교 기준으로 사용한다.
+        은행과 계좌번호로 조회한 예금주명이 해당 실명과 일치하는지 검증한다.
         1원 송금 인증은 사용하지 않는다.
       security:
         - bearerAuth: []
@@ -2092,14 +2093,15 @@ paths:
         - name: category
           in: query
           description: |
-            소비자 알림 탭 필터. 지정하지 않으면 전체 알림을 조회한다.
+            역할별 알림 탭 필터. 지정하지 않으면 전체 알림을 조회한다.
             - `TOGETHER`: 함께 사기 방 참여·결제·정산 관련 알림
             - `SETTLEMENT`: 송금 요청·확인·정산 리마인드 관련 알림
             - `PICKUP`: 픽업 일정·QR·수령 확인 관련 알림
             - `WISH`: 찜 상품 마감·달성 관련 알림
+            - 사장님 역할은 기존 `TODAY_PICKUP`, `REMINDER`, `CONFIRMED`, `CANCELLED` 필터를 사용한다.
           schema:
             type: string
-            enum: [ALL, TOGETHER, SETTLEMENT, PICKUP, WISH]
+            enum: [ALL, TOGETHER, SETTLEMENT, PICKUP, WISH, APPLY, REQUEST, TODAY_PICKUP, REMINDER, CONFIRMED, CANCELLED]
             default: ALL
         - name: cursor
           in: query
@@ -4199,8 +4201,14 @@ components:
 
     OrganizerAccountHolderVerificationRequest:
       type: object
-      required: [bankCode, accountNumber]
+      required: [accountHolderName, bankCode, accountNumber]
       properties:
+        accountHolderName:
+          type: string
+          minLength: 2
+          maxLength: 50
+          description: 총대 등록 단계에서 입력한 본인 실명. 조회된 예금주명과 비교하며 저장하지 않는다.
+          example: 이준교
         bankCode:
           type: string
           description: 은행 또는 증권사 코드
@@ -5469,7 +5477,10 @@ components:
 
     NotificationScenario:
       type: string
-      description: 기능명세서 기준 소비자 알림 발생 시나리오
+      description: |
+        기능명세서 기준 소비자 알림 발생 시나리오. 사장님 알림은 `scenario`을 사용하지 않는다.
+        `WISH_DEADLINE_MINUS_3_DAYS`, `WISH_DEADLINE_MINUS_1_DAY`, `WISH_TARGET_ACHIEVED`는 각각
+        동일 이름의 `NotificationTriggerType` 중 WISH 트리거와 매핑된다.
       enum:
         - NEW_PARTICIPANT
         - MINIMUM_QUANTITY_REACHED
@@ -5487,6 +5498,9 @@ components:
         - PICKUP_SAME_DAY
         - RECEIVE_GUIDE
         - STORE_REQUEST_RESULT
+        - WISH_DEADLINE_MINUS_3_DAYS
+        - WISH_DEADLINE_MINUS_1_DAY
+        - WISH_TARGET_ACHIEVED
 
     NotificationDeeplinkType:
       type: string
@@ -5552,7 +5566,7 @@ components:
 
     NotificationItemResponse:
       type: object
-      required: [id, type, tab, scenario, title, body, isRead, occurredAt, deeplinkType, deeplinkParams, section]
+      required: [id, type, title, body, isRead, occurredAt, deeplinkType, deeplinkParams, section]
       properties:
         id:
           type: integer
@@ -5560,9 +5574,15 @@ components:
         type:
           $ref: '#/components/schemas/NotificationType'
         tab:
-          $ref: '#/components/schemas/NotificationTab'
+          allOf:
+            - $ref: '#/components/schemas/NotificationTab'
+          nullable: true
+          description: 소비자 알림 탭 분류. 사장님 알림은 null
         scenario:
-          $ref: '#/components/schemas/NotificationScenario'
+          allOf:
+            - $ref: '#/components/schemas/NotificationScenario'
+          nullable: true
+          description: 소비자 알림 발생 시나리오. 사장님 알림은 null
         title:
           type: string
         body:
