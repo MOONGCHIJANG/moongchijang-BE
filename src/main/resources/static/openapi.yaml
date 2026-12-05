@@ -5449,7 +5449,8 @@ components:
 
     NotificationTab:
       type: string
-      description: 소비자 알림 탭 분류
+      nullable: true
+      description: 소비자 알림 탭 분류. 사장님 알림은 null
       enum: [TOGETHER, SETTLEMENT, PICKUP, WISH]
 
     NotificationActionType:
@@ -5477,10 +5478,11 @@ components:
 
     NotificationScenario:
       type: string
+      nullable: true
       description: |
         기능명세서 기준 소비자 알림 발생 시나리오. 사장님 알림은 `scenario`을 사용하지 않는다.
-        `WISH_DEADLINE_MINUS_3_DAYS`, `WISH_DEADLINE_MINUS_1_DAY`, `WISH_TARGET_ACHIEVED`는 각각
-        동일 이름의 `NotificationTriggerType` 중 WISH 트리거와 매핑된다.
+        `WISH_DEADLINE_MINUS_3_DAYS`, `WISH_DEADLINE_MINUS_1_DAY`는 동일 이름의 WISH 트리거와 매핑된다.
+        `WISH_TARGET_ACHIEVED`는 `WISH_TARGET_ACHIEVED_IMMEDIATE` 트리거와 매핑된다.
       enum:
         - NEW_PARTICIPANT
         - MINIMUM_QUANTITY_REACHED
@@ -5574,15 +5576,9 @@ components:
         type:
           $ref: '#/components/schemas/NotificationType'
         tab:
-          allOf:
-            - $ref: '#/components/schemas/NotificationTab'
-          nullable: true
-          description: 소비자 알림 탭 분류. 사장님 알림은 null
+          $ref: '#/components/schemas/NotificationTab'
         scenario:
-          allOf:
-            - $ref: '#/components/schemas/NotificationScenario'
-          nullable: true
-          description: 소비자 알림 발생 시나리오. 사장님 알림은 null
+          $ref: '#/components/schemas/NotificationScenario'
         title:
           type: string
         body:
