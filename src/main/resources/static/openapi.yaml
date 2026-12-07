@@ -284,6 +284,26 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
+  /api/v1/users/me/organizer/room-opening-policy:
+    get:
+      tags: [Organizer]
+      summary: 총대 방 개설 한도 및 이력 조회
+      description: |
+        총대 등록 완료 여부, 현재 진행 방 수와 적용 중인 한도를 조회한다.
+        방당 최대 참여 인원에는 총대 본인이 포함된다.
+        실제 방 개설 시에는 서버가 등록 상태와 한도를 다시 검증한다.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 방 개설 정책 및 이력
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseOrganizerRoomOpeningPolicy'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
   /api/v1/users/me/role:
     patch:
       tags: [Auth]
@@ -5169,6 +5189,57 @@ components:
         settlementAccountDisclosureAgreed:
           type: boolean
           example: true
+
+    ApiResponseOrganizerRoomOpeningPolicy:
+      type: object
+      required: [success, data, error]
+      properties:
+        success: { type: boolean, example: true }
+        data:
+          $ref: '#/components/schemas/OrganizerRoomOpeningPolicy'
+        error: { nullable: true, example: null }
+
+    OrganizerRoomOpeningPolicy:
+      type: object
+      required: [activeRoomCount, maxConcurrentRooms, availableRoomSlots, maxParticipants, completedRoomCount, isNewOrganizer, roomOpeningAllowed]
+      properties:
+        activeRoomCount:
+          type: integer
+          description: 현재 총대로 진행 중인 방 수
+          example: 2
+        maxConcurrentRooms:
+          type: integer
+          description: 동시에 개설·진행할 수 있는 방 수 한도
+          example: 5
+        availableRoomSlots:
+          type: integer
+          description: 추가로 개설할 수 있는 방 수
+          example: 3
+        maxRoomAmount:
+          type: integer
+          nullable: true
+          description: 신규 총대에게만 적용되는 방당 모집 금액 한도
+          example: 500000
+        maxParticipants:
+          type: integer
+          description: 총대를 포함한 방당 최대 참여 인원
+          example: 10
+        completedRoomCount:
+          type: integer
+          description: 총대 역할로 완료한 방 수
+          example: 1
+        isNewOrganizer:
+          type: boolean
+          description: 완료 이력이 기준 미만인 신규 총대 여부
+          example: true
+        roomOpeningAllowed:
+          type: boolean
+          description: 현재 방 개설 가능 여부
+          example: true
+        blockedReason:
+          type: string
+          nullable: true
+          enum: [REGISTRATION_INCOMPLETE, ACTIVE_ROOM_LIMIT_EXCEEDED]
 
     PasswordChangeRequest:
       type: object

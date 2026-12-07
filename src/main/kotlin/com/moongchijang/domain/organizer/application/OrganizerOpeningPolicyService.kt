@@ -2,6 +2,8 @@ package com.moongchijang.domain.organizer.application
 
 import com.moongchijang.domain.groupbuy.domain.entity.GroupBuyStatus
 import com.moongchijang.domain.groupbuy.domain.repository.GroupBuyRepository
+import com.moongchijang.domain.organizer.application.dto.OrganizerRoomOpeningPolicyResponse
+import com.moongchijang.domain.organizer.domain.entity.OrganizerRoomOpeningBlockReason
 import com.moongchijang.domain.organizer.domain.repository.OrganizerProfileRepository
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -22,8 +24,31 @@ data class OrganizerOpeningPolicy(
 class OrganizerOpeningPolicyService(
     private val organizerProfileRepository: OrganizerProfileRepository,
     private val groupBuyRepository: GroupBuyRepository,
+    private val organizerRegistrationService: OrganizerRegistrationService,
     private val organizerPolicyProperties: OrganizerPolicyProperties,
 ) {
+    fun getRoomOpeningPolicy(userId: Long): OrganizerRoomOpeningPolicyResponse {
+        val registrationStatus = organizerRegistrationService.getStatus(userId)
+        val policy = getPolicy(userId)
+        val blockedReason = when {
+            !registrationStatus.canOpenTogetherRoom -> OrganizerRoomOpeningBlockReason.REGISTRATION_INCOMPLETE
+            policy.activeRoomCount >= policy.maxConcurrentRooms -> OrganizerRoomOpeningBlockReason.ACTIVE_ROOM_LIMIT_EXCEEDED
+            else -> null
+        }
+
+        return OrganizerRoomOpeningPolicyResponse(
+            activeRoomCount = policy.activeRoomCount,
+            maxConcurrentRooms = policy.maxConcurrentRooms,
+            availableRoomSlots = (policy.maxConcurrentRooms - policy.activeRoomCount).coerceAtLeast(0),
+            maxRoomAmount = policy.maxRoomAmount,
+            maxParticipants = policy.maxParticipants,
+            completedRoomCount = policy.completedRoomCount,
+            isNewOrganizer = policy.isNewOrganizer,
+            roomOpeningAllowed = blockedReason == null,
+            blockedReason = blockedReason,
+        )
+    }
+
     fun getPolicy(userId: Long): OrganizerOpeningPolicy {
         val completedRoomCount = organizerProfileRepository.findById(userId)
             .map { it.completedRoomsCount }
