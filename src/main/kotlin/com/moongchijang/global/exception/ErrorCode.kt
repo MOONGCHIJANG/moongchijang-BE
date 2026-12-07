@@ -103,6 +103,10 @@ enum class ErrorCode(val code: Int, val message: String, val httpStatus: Int) {
     PERSONAL_INFO_ENCRYPTION_FAILED(500_203, "개인정보 암호화 처리에 실패했습니다.", 500),
     PERSONAL_INFO_DECRYPTION_FAILED(500_204, "개인정보 복호화 처리에 실패했습니다.", 500),
 
+    // Organizer (220~229)
+    ORGANIZER_VERIFICATION_FAILED(400_220, "본인 또는 계좌 예금주 확인에 실패했습니다.", 400),
+    ORGANIZER_VERIFICATION_PROVIDER_UNAVAILABLE(503_220, "총대 인증 연동이 아직 준비되지 않았습니다.", 503),
+
     // Store(250~299)
     STORE_SEARCH_FAILED(502_250, "매장 검색 중 오류가 발생했습니다.", 502),
     STORE_NOT_FOUND(404_250, "매장을 찾을 수 없습니다.", 404),
