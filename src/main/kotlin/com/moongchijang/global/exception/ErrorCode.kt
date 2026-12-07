@@ -105,6 +105,7 @@ enum class ErrorCode(val code: Int, val message: String, val httpStatus: Int) {
 
     // Organizer (220~229)
     ORGANIZER_VERIFICATION_FAILED(400_220, "본인 또는 계좌 예금주 확인에 실패했습니다.", 400),
+    ORGANIZER_IDENTITY_VERIFICATION_REQUIRED(409_220, "총대 본인인증을 먼저 완료해주세요.", 409),
     ORGANIZER_VERIFICATION_PROVIDER_UNAVAILABLE(503_220, "총대 인증 연동이 아직 준비되지 않았습니다.", 503),
 
     // Store(250~299)

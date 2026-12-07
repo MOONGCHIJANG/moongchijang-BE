@@ -7,6 +7,12 @@ class PersonalInfoManager(
     private val encryptor: PersonalInfoEncryptor,
     private val hasher: PersonalInfoHasher,
 ) {
+    fun encryptSensitiveValue(value: String): String = encryptor.encrypt(value)
+
+    fun decryptSensitiveValue(value: String): String = encryptor.decrypt(value)
+
+    fun hashSensitiveValue(value: String): String = hasher.hash(value)
+
     fun encryptEmail(normalizedEmail: String): String = encryptor.encrypt(normalizedEmail)
 
     fun encryptPhone(phoneNumber: String): String = encryptor.encrypt(phoneNumber)
