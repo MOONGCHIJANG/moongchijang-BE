@@ -5,6 +5,9 @@ import com.moongchijang.domain.groupbuy.domain.repository.GroupBuyRequestReposit
 import com.moongchijang.domain.groupbuy.domain.repository.GroupBuyRequestStatusHistoryRepository
 import com.moongchijang.domain.notification.domain.repository.NotificationDispatchHistoryRepository
 import com.moongchijang.domain.notification.domain.repository.NotificationRepository
+import com.moongchijang.domain.organizer.domain.repository.OrganizerAgreementsRepository
+import com.moongchijang.domain.organizer.domain.repository.OrganizerIdentityVerificationRepository
+import com.moongchijang.domain.organizer.domain.repository.OrganizerSettlementAccountRepository
 import com.moongchijang.domain.owner.domain.repository.OwnerGroupBuyRequestImageRepository
 import com.moongchijang.domain.owner.domain.repository.OwnerGroupBuyRequestRepository
 import com.moongchijang.domain.search.infrastructure.SearchHistoryRepository
@@ -15,6 +18,13 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mockito
 
 class WithdrawalImmediateCleanupServiceTest {
+
+    private val organizerIdentityVerificationRepository: OrganizerIdentityVerificationRepository =
+        Mockito.mock(OrganizerIdentityVerificationRepository::class.java)
+    private val organizerAgreementsRepository: OrganizerAgreementsRepository =
+        Mockito.mock(OrganizerAgreementsRepository::class.java)
+    private val organizerSettlementAccountRepository: OrganizerSettlementAccountRepository =
+        Mockito.mock(OrganizerSettlementAccountRepository::class.java)
 
     private val sellerBusinessProfileRepository: SellerBusinessProfileRepository =
         Mockito.mock(SellerBusinessProfileRepository::class.java)
@@ -40,6 +50,9 @@ class WithdrawalImmediateCleanupServiceTest {
         Mockito.mock(OwnerGroupBuyRequestRepository::class.java)
 
     private val service = WithdrawalImmediateCleanupService(
+        organizerIdentityVerificationRepository = organizerIdentityVerificationRepository,
+        organizerAgreementsRepository = organizerAgreementsRepository,
+        organizerSettlementAccountRepository = organizerSettlementAccountRepository,
         sellerBusinessProfileRepository = sellerBusinessProfileRepository,
         sellerSettlementAccountRepository = sellerSettlementAccountRepository,
         storeStaffRepository = storeStaffRepository,
@@ -64,6 +77,9 @@ class WithdrawalImmediateCleanupServiceTest {
         Mockito.`when`(ownerGroupBuyRequestImageRepository.deleteByRequest_Owner_Id(userId)).thenReturn(6L)
         Mockito.`when`(ownerGroupBuyRequestRepository.deleteByOwnerId(userId)).thenReturn(7L)
         Mockito.`when`(storeStaffRepository.deleteByUserId(userId)).thenReturn(8L)
+        Mockito.`when`(organizerSettlementAccountRepository.deleteByUserId(userId)).thenReturn(11L)
+        Mockito.`when`(organizerAgreementsRepository.deleteByUserId(userId)).thenReturn(12L)
+        Mockito.`when`(organizerIdentityVerificationRepository.deleteByUserId(userId)).thenReturn(13L)
         Mockito.`when`(sellerSettlementAccountRepository.deleteByUserId(userId)).thenReturn(9L)
         Mockito.`when`(sellerBusinessProfileRepository.deleteByUserId(userId)).thenReturn(10L)
 
@@ -77,6 +93,9 @@ class WithdrawalImmediateCleanupServiceTest {
         Mockito.verify(ownerGroupBuyRequestImageRepository).deleteByRequest_Owner_Id(userId)
         Mockito.verify(ownerGroupBuyRequestRepository).deleteByOwnerId(userId)
         Mockito.verify(storeStaffRepository).deleteByUserId(userId)
+        Mockito.verify(organizerSettlementAccountRepository).deleteByUserId(userId)
+        Mockito.verify(organizerAgreementsRepository).deleteByUserId(userId)
+        Mockito.verify(organizerIdentityVerificationRepository).deleteByUserId(userId)
         Mockito.verify(sellerSettlementAccountRepository).deleteByUserId(userId)
         Mockito.verify(sellerBusinessProfileRepository).deleteByUserId(userId)
         Mockito.verify(searchHistoryRepository).clear(userId)
