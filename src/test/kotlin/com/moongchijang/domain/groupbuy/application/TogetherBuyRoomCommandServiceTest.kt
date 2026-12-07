@@ -4,6 +4,10 @@ import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyRoomCreateReq
 import com.moongchijang.domain.groupbuy.domain.entity.GroupBuy
 import com.moongchijang.domain.groupbuy.domain.entity.GroupBuyStatus
 import com.moongchijang.domain.groupbuy.domain.repository.GroupBuyRepository
+import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicy
+import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicyService
+import com.moongchijang.domain.organizer.application.OrganizerRegistrationService
+import com.moongchijang.domain.organizer.application.dto.OrganizerRegistrationStatusResponse
 import com.moongchijang.domain.participation.domain.entity.Participation
 import com.moongchijang.domain.participation.domain.repository.ParticipationRepository
 import com.moongchijang.domain.product.domain.entity.Product
@@ -23,9 +27,11 @@ import com.moongchijang.global.exception.ErrorCode
 import com.moongchijang.support.UserFixture
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.assertThrows
 import org.mockito.ArgumentCaptor
 import org.mockito.Mockito.any
+import org.mockito.ArgumentMatchers.anyLong
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
@@ -41,22 +47,32 @@ class TogetherBuyRoomCommandServiceTest {
     private val participationRepository: ParticipationRepository = mock(ParticipationRepository::class.java)
     private val productRepository: ProductRepository = mock(ProductRepository::class.java)
     private val userRepository: UserRepository = mock(UserRepository::class.java)
+    private val organizerRegistrationService: OrganizerRegistrationService = mock(OrganizerRegistrationService::class.java)
+    private val organizerOpeningPolicyService: OrganizerOpeningPolicyService = mock(OrganizerOpeningPolicyService::class.java)
     private val pickupPolicyService: StorePickupPolicyService = mock(StorePickupPolicyService::class.java)
     private val clock = Clock.fixed(Instant.parse("2026-06-01T01:00:00Z"), ZoneOffset.UTC)
     private val service = TogetherBuyRoomCommandService(
-        groupBuyRepository,
-        participationRepository,
-        productRepository,
-        userRepository,
-        pickupPolicyService,
-        clock,
+        groupBuyRepository = groupBuyRepository,
+        participationRepository = participationRepository,
+        productRepository = productRepository,
+        userRepository = userRepository,
+        organizerRegistrationService = organizerRegistrationService,
+        organizerOpeningPolicyService = organizerOpeningPolicyService,
+        storePickupPolicyService = pickupPolicyService,
+        clock = clock,
     )
+
+    @BeforeEach
+    fun setUp() {
+        `when`(organizerRegistrationService.getStatus(anyLong())).thenReturn(eligibleRegistration())
+        `when`(organizerOpeningPolicyService.getPolicy(anyLong())).thenReturn(defaultPolicy())
+    }
 
     @Test
     fun `총대 참여와 상품 스냅샷을 포함해 함께 사기 방을 생성한다`() {
         val product = product()
         val organizer = UserFixture.createKakaoUser()
-        `when`(userRepository.findByIdAndDeletedAtIsNull(organizer.id!!)).thenReturn(organizer)
+        `when`(userRepository.findWithLockByIdAndDeletedAtIsNull(organizer.id!!)).thenReturn(organizer)
         `when`(productRepository.findWithStoreById(product.id)).thenReturn(product)
         `when`(pickupPolicyService.getAvailability(product.store.id, PICKUP_DATE, PICKUP_DATE)).thenReturn(availability())
         `when`(groupBuyRepository.save(any(GroupBuy::class.java))).thenAnswer { invocation ->
@@ -85,7 +101,7 @@ class TogetherBuyRoomCommandServiceTest {
     @Test
     fun `상품이 요청 매장에 속하지 않으면 방을 만들 수 없다`() {
         val product = product()
-        `when`(userRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(UserFixture.createKakaoUser())
+        `when`(userRepository.findWithLockByIdAndDeletedAtIsNull(1L)).thenReturn(UserFixture.createKakaoUser())
         `when`(productRepository.findWithStoreById(product.id)).thenReturn(product)
 
         val exception = assertThrows<CustomException> {
@@ -98,7 +114,7 @@ class TogetherBuyRoomCommandServiceTest {
     @Test
     fun `선택한 픽업 시간대가 더 이상 가능하지 않으면 방을 만들 수 없다`() {
         val product = product()
-        `when`(userRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(UserFixture.createKakaoUser())
+        `when`(userRepository.findWithLockByIdAndDeletedAtIsNull(1L)).thenReturn(UserFixture.createKakaoUser())
         `when`(productRepository.findWithStoreById(product.id)).thenReturn(product)
         `when`(pickupPolicyService.getAvailability(product.store.id, PICKUP_DATE, PICKUP_DATE)).thenReturn(
             availability(slotSelectable = false),
@@ -114,7 +130,7 @@ class TogetherBuyRoomCommandServiceTest {
     @Test
     fun `단독 구매 방은 총대 수량만으로 최소 수량을 만족해야 한다`() {
         val product = product()
-        `when`(userRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(UserFixture.createKakaoUser())
+        `when`(userRepository.findWithLockByIdAndDeletedAtIsNull(1L)).thenReturn(UserFixture.createKakaoUser())
         `when`(productRepository.findWithStoreById(product.id)).thenReturn(product)
 
         val exception = assertThrows<CustomException> {
@@ -133,6 +149,46 @@ class TogetherBuyRoomCommandServiceTest {
         assertThat(exception.errorCode).isEqualTo(ErrorCode.INVALID_INPUT)
     }
 
+    @Test
+    fun `총대 등록이 완료되지 않으면 방을 만들 수 없다`() {
+        val organizer = UserFixture.createKakaoUser(id = 1L)
+        `when`(userRepository.findWithLockByIdAndDeletedAtIsNull(1L)).thenReturn(organizer)
+        `when`(productRepository.findWithStoreById(20L)).thenReturn(product())
+        `when`(organizerRegistrationService.getStatus(1L)).thenReturn(eligibleRegistration(canOpenTogetherRoom = false))
+
+        val exception = assertThrows<CustomException> { service.create(1L, request()) }
+
+        assertThat(exception.errorCode).isEqualTo(ErrorCode.GROUPBUY_ORGANIZER_REGISTRATION_INCOMPLETE)
+    }
+
+    @Test
+    fun `동시 진행 방 한도를 초과하면 방을 만들 수 없다`() {
+        val organizer = UserFixture.createKakaoUser(id = 1L)
+        `when`(userRepository.findWithLockByIdAndDeletedAtIsNull(1L)).thenReturn(organizer)
+        `when`(productRepository.findWithStoreById(20L)).thenReturn(product())
+        `when`(organizerOpeningPolicyService.getPolicy(1L)).thenReturn(defaultPolicy(activeRoomCount = 5))
+
+        val exception = assertThrows<CustomException> { service.create(1L, request()) }
+
+        assertThat(exception.errorCode).isEqualTo(ErrorCode.GROUPBUY_ORGANIZER_ACTIVE_ROOM_LIMIT_EXCEEDED)
+    }
+
+    @Test
+    fun `신규 총대 방은 금액 한도에 맞춘 최대 수량으로 생성된다`() {
+        val organizer = UserFixture.createKakaoUser(id = 1L)
+        val expensiveProduct = product(unitPrice = 100_000, minQuantity = 2, maxQuantity = 10)
+        `when`(userRepository.findWithLockByIdAndDeletedAtIsNull(1L)).thenReturn(organizer)
+        `when`(productRepository.findWithStoreById(20L)).thenReturn(expensiveProduct)
+        `when`(pickupPolicyService.getAvailability(expensiveProduct.store.id, PICKUP_DATE, PICKUP_DATE)).thenReturn(availability())
+        `when`(groupBuyRepository.save(any(GroupBuy::class.java))).thenAnswer { it.arguments[0] as GroupBuy }
+
+        service.create(1L, request(organizerQuantity = 2))
+
+        val captor = ArgumentCaptor.forClass(GroupBuy::class.java)
+        verify(groupBuyRepository).save(captor.capture())
+        assertThat(captor.value.maxQuantity).isEqualTo(5)
+    }
+
     private fun request(
         storeId: Long = 10L,
         organizerQuantity: Int = 2,
@@ -149,7 +205,11 @@ class TogetherBuyRoomCommandServiceTest {
         isSoloRoom = isSoloRoom,
     )
 
-    private fun product() = Product(
+    private fun product(
+        unitPrice: Int = 6_000,
+        minQuantity: Int = 5,
+        maxQuantity: Int = 20,
+    ) = Product(
         store = Store(
             name = "테스트 매장",
             address = "서울 성동구",
@@ -158,9 +218,9 @@ class TogetherBuyRoomCommandServiceTest {
         ).also { it.id = 10L },
         name = "테스트 상품",
         description = "테스트 설명",
-        unitPrice = 6_000,
-        minQuantity = 5,
-        maxQuantity = 20,
+        unitPrice = unitPrice,
+        minQuantity = minQuantity,
+        maxQuantity = maxQuantity,
         preparationDays = 2,
         storageType = ProductStorageType.ROOM_TEMPERATURE,
         status = ProductStatus.ACTIVE,
@@ -189,6 +249,24 @@ class TogetherBuyRoomCommandServiceTest {
                 ),
             ),
         ),
+    )
+
+    private fun eligibleRegistration(canOpenTogetherRoom: Boolean = true) = OrganizerRegistrationStatusResponse(
+        identityVerified = true,
+        accountHolderVerified = true,
+        personalUseAgreed = true,
+        noAdditionalFeeAgreed = true,
+        settlementAccountDisclosureAgreed = true,
+        canOpenTogetherRoom = canOpenTogetherRoom,
+        settlementAccount = null,
+    )
+
+    private fun defaultPolicy(activeRoomCount: Int = 0) = OrganizerOpeningPolicy(
+        completedRoomCount = 0,
+        activeRoomCount = activeRoomCount,
+        maxConcurrentRooms = 5,
+        maxParticipants = 10,
+        maxRoomAmount = 500_000,
     )
 
     companion object {

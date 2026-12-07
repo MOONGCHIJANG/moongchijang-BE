@@ -5,6 +5,8 @@ import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyParticipation
 import com.moongchijang.domain.groupbuy.domain.entity.GroupBuy
 import com.moongchijang.domain.groupbuy.domain.entity.GroupBuyStatus
 import com.moongchijang.domain.groupbuy.domain.repository.GroupBuyRepository
+import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicy
+import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicyService
 import com.moongchijang.domain.participation.domain.entity.Participation
 import com.moongchijang.domain.participation.domain.repository.ParticipationRepository
 import com.moongchijang.domain.user.domain.repository.UserRepository
@@ -14,9 +16,11 @@ import com.moongchijang.support.GroupBuyFixture
 import com.moongchijang.support.UserFixture
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.assertThrows
 import org.mockito.ArgumentCaptor
 import org.mockito.Mockito.any
+import org.mockito.ArgumentMatchers.anyLong
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
@@ -31,13 +35,20 @@ class TogetherBuyParticipationCommandServiceTest {
     private val groupBuyRepository: GroupBuyRepository = mock(GroupBuyRepository::class.java)
     private val participationRepository: ParticipationRepository = mock(ParticipationRepository::class.java)
     private val userRepository: UserRepository = mock(UserRepository::class.java)
+    private val organizerOpeningPolicyService: OrganizerOpeningPolicyService = mock(OrganizerOpeningPolicyService::class.java)
     private val clock = Clock.fixed(Instant.parse("2026-06-01T01:00:00Z"), ZoneOffset.UTC)
     private val service = TogetherBuyParticipationCommandService(
-        groupBuyRepository,
-        participationRepository,
-        userRepository,
-        clock,
+        groupBuyRepository = groupBuyRepository,
+        participationRepository = participationRepository,
+        userRepository = userRepository,
+        organizerOpeningPolicyService = organizerOpeningPolicyService,
+        clock = clock,
     )
+
+    @BeforeEach
+    fun setUp() {
+        `when`(organizerOpeningPolicyService.getPolicy(anyLong())).thenReturn(defaultPolicy())
+    }
 
     @Test
     fun `참여자가 모집 중인 방에 수량을 담으면 참여와 방 합계를 생성한다`() {
@@ -157,6 +168,41 @@ class TogetherBuyParticipationCommandServiceTest {
         assertThat(exception.errorCode).isEqualTo(ErrorCode.GROUPBUY_NOT_RECRUITING)
     }
 
+    @Test
+    fun `방당 참여 인원 한도를 초과하면 새 참여자를 추가할 수 없다`() {
+        val user = UserFixture.createKakaoUser(id = 2L)
+        val room = room()
+        `when`(groupBuyRepository.findWithLockById(room.id)).thenReturn(Optional.of(room))
+        `when`(userRepository.findByIdAndDeletedAtIsNull(user.id!!)).thenReturn(user)
+        `when`(participationRepository.findByUserIdAndGroupBuyId(user.id!!, room.id)).thenReturn(null)
+        `when`(participationRepository.countByGroupBuy_IdAndStatusNot(room.id, com.moongchijang.domain.participation.domain.entity.ParticipationStatus.CANCELLED)).thenReturn(10L)
+
+        val exception = assertThrows<CustomException> {
+            service.upsert(room.id, user.id!!, TogetherBuyParticipationUpsertRequest(quantity = 1))
+        }
+
+        assertThat(exception.errorCode).isEqualTo(ErrorCode.GROUPBUY_ROOM_PARTICIPANT_LIMIT_EXCEEDED)
+        verify(participationRepository, never()).save(any(Participation::class.java))
+    }
+
+    @Test
+    fun `신규 총대 방의 누적 모집 금액 한도를 초과하면 참여할 수 없다`() {
+        val user = UserFixture.createKakaoUser(id = 2L)
+        val room = room(currentQuantity = 4, maxQuantity = 10).apply { price = 6_000 }
+        `when`(groupBuyRepository.findWithLockById(room.id)).thenReturn(Optional.of(room))
+        `when`(userRepository.findByIdAndDeletedAtIsNull(user.id!!)).thenReturn(user)
+        `when`(participationRepository.findByUserIdAndGroupBuyId(user.id!!, room.id)).thenReturn(null)
+        `when`(participationRepository.countByGroupBuy_IdAndStatusNot(room.id, com.moongchijang.domain.participation.domain.entity.ParticipationStatus.CANCELLED)).thenReturn(1L)
+        `when`(organizerOpeningPolicyService.getPolicy(1L)).thenReturn(defaultPolicy(maxRoomAmount = 30_000))
+
+        val exception = assertThrows<CustomException> {
+            service.upsert(room.id, user.id!!, TogetherBuyParticipationUpsertRequest(quantity = 2))
+        }
+
+        assertThat(exception.errorCode).isEqualTo(ErrorCode.GROUPBUY_NEW_ORGANIZER_AMOUNT_LIMIT_EXCEEDED)
+        verify(participationRepository, never()).save(any(Participation::class.java))
+    }
+
     private fun room(
         currentQuantity: Int = 2,
         maxQuantity: Int = 10,
@@ -178,4 +224,12 @@ class TogetherBuyParticipationCommandServiceTest {
             feeAmount = 0,
             totalAmount = room.price * quantity,
         ).apply { id = 20L }
+
+    private fun defaultPolicy(maxRoomAmount: Int? = 500_000) = OrganizerOpeningPolicy(
+        completedRoomCount = 0,
+        activeRoomCount = 0,
+        maxConcurrentRooms = 5,
+        maxParticipants = 10,
+        maxRoomAmount = maxRoomAmount,
+    )
 }
