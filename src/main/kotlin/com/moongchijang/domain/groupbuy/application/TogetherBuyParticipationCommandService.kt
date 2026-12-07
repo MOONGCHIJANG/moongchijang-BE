@@ -9,7 +9,9 @@ import com.moongchijang.domain.groupbuy.domain.entity.GroupBuy
 import com.moongchijang.domain.groupbuy.domain.entity.GroupBuyStatus
 import com.moongchijang.domain.groupbuy.domain.repository.GroupBuyRepository
 import com.moongchijang.domain.participation.domain.entity.Participation
+import com.moongchijang.domain.participation.domain.entity.ParticipationStatus
 import com.moongchijang.domain.participation.domain.repository.ParticipationRepository
+import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicyService
 import com.moongchijang.domain.user.domain.repository.UserRepository
 import com.moongchijang.global.exception.CustomException
 import com.moongchijang.global.exception.ErrorCode
@@ -24,6 +26,7 @@ class TogetherBuyParticipationCommandService(
     private val groupBuyRepository: GroupBuyRepository,
     private val participationRepository: ParticipationRepository,
     private val userRepository: UserRepository,
+    private val organizerOpeningPolicyService: OrganizerOpeningPolicyService,
     private val clock: Clock,
 ) {
     fun upsert(
@@ -40,6 +43,17 @@ class TogetherBuyParticipationCommandService(
             throw CustomException(ErrorCode.GROUPBUY_NOT_RECRUITING)
         }
 
+        val organizerId = requireNotNull(groupBuy.organizer?.id) { "Together room organizer is required" }
+        val openingPolicy = organizerOpeningPolicyService.getPolicy(organizerId)
+        if (existing == null &&
+            participationRepository.countByGroupBuy_IdAndStatusNot(groupBuyId, ParticipationStatus.CANCELLED) >= openingPolicy.maxParticipants
+        ) {
+            throw CustomException(
+                ErrorCode.GROUPBUY_ROOM_PARTICIPANT_LIMIT_EXCEEDED,
+                "방당 참여 인원은 최대 ${openingPolicy.maxParticipants}명입니다.",
+            )
+        }
+
         val existingQuantity = existing?.quantity ?: 0
         val availableForUser = groupBuy.maxQuantity - (groupBuy.currentQuantity - existingQuantity)
         if (availableForUser < 1) {
@@ -48,6 +62,7 @@ class TogetherBuyParticipationCommandService(
 
         val quantity = minOf(request.quantity, availableForUser)
         val quantityAdjusted = quantity != request.quantity
+        validateNewOrganizerAmountLimit(groupBuy, existingQuantity, quantity, openingPolicy.maxRoomAmount)
         val participation = existing?.also {
             it.changeQuantity(quantity, groupBuy.price)
         } ?: Participation(
@@ -62,6 +77,25 @@ class TogetherBuyParticipationCommandService(
         groupBuy.adjustCurrentQuantityBy(quantity - existingQuantity)
         val saved = participationRepository.save(participation)
         return saved.toResponse(groupBuy, quantityAdjusted)
+    }
+
+    private fun validateNewOrganizerAmountLimit(
+        groupBuy: GroupBuy,
+        existingQuantity: Int,
+        requestedQuantity: Int,
+        maxRoomAmount: Int?,
+    ) {
+        if (maxRoomAmount == null) {
+            return
+        }
+        val resultingQuantity = groupBuy.currentQuantity - existingQuantity + requestedQuantity
+        val resultingAmount = resultingQuantity.toLong() * groupBuy.price
+        if (resultingAmount > maxRoomAmount) {
+            throw CustomException(
+                ErrorCode.GROUPBUY_NEW_ORGANIZER_AMOUNT_LIMIT_EXCEEDED,
+                "신규 총대의 방당 모집 금액 한도는 ${maxRoomAmount}원입니다.",
+            )
+        }
     }
 
     fun cancel(groupBuyId: Long, userId: Long) {

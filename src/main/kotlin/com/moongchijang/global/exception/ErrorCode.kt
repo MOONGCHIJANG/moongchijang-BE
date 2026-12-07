@@ -138,6 +138,7 @@ enum class ErrorCode(val code: Int, val message: String, val httpStatus: Int) {
     GROUPBUY_ORGANIZER_REGISTRATION_INCOMPLETE(409_315, "총대 등록을 완료한 후 방을 개설할 수 있어요.", 409),
     GROUPBUY_ORGANIZER_ACTIVE_ROOM_LIMIT_EXCEEDED(409_316, "동시 진행 방 개설 한도를 초과했어요.", 409),
     GROUPBUY_NEW_ORGANIZER_AMOUNT_LIMIT_EXCEEDED(409_317, "신규 총대의 방당 모집 금액 한도를 초과했어요.", 409),
+    GROUPBUY_ROOM_PARTICIPANT_LIMIT_EXCEEDED(409_318, "방당 참여 인원 한도를 초과했어요.", 409),
 
     // Payment(350~399)
     PAYMENT_INVALID_QUANTITY(400_350, "참여 수량이 올바르지 않습니다.", 400),
