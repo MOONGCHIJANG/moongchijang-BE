@@ -1,12 +1,12 @@
 package com.moongchijang.domain.favorite.repository
 
-import com.moongchijang.domain.favorite.application.dto.WishFilterType
 import com.moongchijang.domain.favorite.application.dto.WishSortType
 import com.moongchijang.domain.favorite.domain.entity.Favorite
 import com.moongchijang.domain.favorite.domain.repository.FavoriteRepository
 import com.moongchijang.domain.groupbuy.domain.entity.GroupBuy
-import com.moongchijang.domain.groupbuy.domain.entity.GroupBuyRequest
 import com.moongchijang.domain.groupbuy.domain.entity.GroupBuyStatus
+import com.moongchijang.domain.product.domain.entity.Product
+import com.moongchijang.domain.product.domain.entity.ProductStorageType
 import com.moongchijang.domain.store.domain.entity.DistrictType
 import com.moongchijang.domain.store.domain.entity.RegionType
 import com.moongchijang.domain.store.domain.entity.Store
@@ -37,23 +37,38 @@ class FavoriteRepositoryImplIntegrationTest {
     private lateinit var em: EntityManager
 
     @Test
-    fun `찜 목록 조회 시 groupBuy와 store를 함께 조회한다`() {
+    fun `상품 찜 목록 조회 시 product와 store를 함께 조회한다`() {
         val user = persistUser("favorite-user@test.com")
-        val groupBuy = persistGroupBuy(requestUserId = user.id!!)
-        em.persist(Favorite(user = user, groupBuy = groupBuy))
+        val product = persistProduct()
+        em.persist(Favorite(user = user, product = product))
         flushAndClear()
 
-        val page = favoriteRepository.findWishlistGroupBuys(
+        val page = favoriteRepository.findWishlistFavorites(
             userId = user.id!!,
-            filter = WishFilterType.ALL,
-            excludeClosed = false,
             sort = WishSortType.LATEST,
             pageable = PageRequest.of(0, 20),
-            now = LocalDateTime.of(2026, 5, 23, 10, 0),
         )
 
         assertThat(page.content).hasSize(1)
-        assertThat(page.content.first().store.name).isEqualTo("찜 테스트 매장")
+        assertThat(page.content.first().product!!.store.name).isEqualTo("찜 테스트 매장")
+    }
+
+    @Test
+    fun `상품 연결이 없는 기존 공구 찜도 목록 조회에 포함한다`() {
+        val user = persistUser("legacy-favorite-user@test.com")
+        val groupBuy = persistLegacyGroupBuy()
+        em.persist(Favorite(user = user, groupBuy = groupBuy))
+        flushAndClear()
+
+        val page = favoriteRepository.findWishlistFavorites(
+            userId = user.id!!,
+            sort = WishSortType.LATEST,
+            pageable = PageRequest.of(0, 20),
+        )
+
+        assertThat(page.content).hasSize(1)
+        assertThat(page.content.first().product).isNull()
+        assertThat(page.content.first().groupBuy!!.id).isEqualTo(groupBuy.id)
     }
 
     private fun flushAndClear() {
@@ -74,7 +89,7 @@ class FavoriteRepositoryImplIntegrationTest {
         return user
     }
 
-    private fun persistGroupBuy(requestUserId: Long): GroupBuy {
+    private fun persistProduct(): Product {
         val store = Store(
             name = "찜 테스트 매장",
             address = "서울 강남구",
@@ -83,36 +98,43 @@ class FavoriteRepositoryImplIntegrationTest {
         )
         em.persist(store)
 
-        val request = GroupBuyRequest(
-            user = com.moongchijang.support.UserFixture.createKakaoUser(id = requestUserId),
-            storeName = "찜 테스트 매장",
-            storeAddress = "서울 강남구",
-            productName = "테스트 상품",
-            desiredQuantity = 50,
-            desiredPickupDate = LocalDate.of(2026, 5, 26),
-        )
-        em.persist(request)
-
-        val groupBuy = GroupBuy(
+        val product = Product(
             store = store,
-            groupBuyRequest = request,
-            thumbnailKey = "https://example.com/test.jpg",
-            productName = "테스트 상품",
-            productDescription = "설명",
-            price = 10000,
-            targetQuantity = 50,
-            currentQuantity = 10,
+            name = "테스트 상품",
+            description = "설명",
+            unitPrice = 10000,
+            minQuantity = 2,
             maxQuantity = 100,
+            preparationDays = 2,
+            storageType = ProductStorageType.ROOM_TEMPERATURE,
+            thumbnailKey = "products/test.jpg",
+        )
+        em.persist(product)
+        return product
+    }
+
+    private fun persistLegacyGroupBuy(): GroupBuy {
+        val store = Store(
+            name = "기존 공구 찜 매장",
+            address = "서울 강남구",
+            region = RegionType.SEOUL,
+            district = DistrictType.SEOUL_GANGNAM_YEOKSAM_SAMSEONG,
+        )
+        em.persist(store)
+        return GroupBuy(
+            store = store,
+            productName = "기존 공구 상품",
+            productDescription = "설명",
+            price = 8_000,
+            targetQuantity = 3,
+            maxQuantity = 10,
             status = GroupBuyStatus.IN_PROGRESS,
-            recruitmentStartAt = LocalDateTime.of(2026, 5, 27, 9, 0),
-            deadline = LocalDateTime.of(2026, 5, 30, 21, 0),
-            pickupDate = LocalDate.of(2026, 6, 1),
+            recruitmentStartAt = LocalDateTime.of(2026, 5, 20, 10, 0),
+            deadline = LocalDateTime.of(2026, 5, 25, 21, 0),
+            pickupDate = LocalDate.of(2026, 5, 27),
             pickupTimeStart = LocalTime.of(10, 0),
             pickupTimeEnd = LocalTime.of(12, 0),
             pickupLocation = "서울 강남구",
-            shareCount = 0,
-        )
-        em.persist(groupBuy)
-        return groupBuy
+        ).also(em::persist)
     }
 }

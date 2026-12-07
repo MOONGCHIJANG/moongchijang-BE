@@ -2,5 +2,6 @@ package com.moongchijang.domain.favorite.application.dto
 
 enum class WishSortType {
     LATEST,
-    DEADLINE,
+    POPULAR,
+    PRICE_ASC,
 }

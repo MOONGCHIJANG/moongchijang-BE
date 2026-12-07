@@ -1,10 +1,8 @@
 package com.moongchijang.domain.favorite.application.dto
 
-import com.moongchijang.domain.groupbuy.domain.entity.GroupBuy
-import com.moongchijang.global.time.TimePolicy
+import com.moongchijang.domain.favorite.domain.entity.Favorite
 import io.swagger.v3.oas.annotations.media.Schema
 import org.springframework.data.domain.Page
-import java.time.LocalDateTime
 
 @Schema(description = "찜 목록 페이지 응답")
 data class WishlistPageResponse(
@@ -24,23 +22,18 @@ data class WishlistPageResponse(
     @field:Schema(description = "페이지 크기", example = "20")
     val size: Int,
 
-    @field:Schema(description = "마감 24시간 이내 찜 건수", example = "2")
-    val urgentCount: Int,
 ) {
     companion object {
         fun from(
-            page: Page<GroupBuy>,
-            thumbnailUrlResolver: (GroupBuy) -> String?,
-            now: LocalDateTime = LocalDateTime.now(TimePolicy.BUSINESS_ZONE_ID),
-            urgentCount: Int,
+            page: Page<Favorite>,
+            itemMapper: (Favorite) -> WishlistItemResponse,
         ): WishlistPageResponse {
             return WishlistPageResponse(
-                content = page.content.map { WishlistItemResponse.from(it, thumbnailUrlResolver(it), now) },
+                content = page.content.map(itemMapper),
                 totalElements = page.totalElements,
                 totalPages = page.totalPages,
                 number = page.number,
                 size = page.size,
-                urgentCount = urgentCount,
             )
         }
     }
