@@ -1,14 +1,22 @@
 package com.moongchijang.domain.favorite.application.dto
 
 import com.moongchijang.domain.product.domain.entity.Product
+import com.moongchijang.domain.groupbuy.domain.entity.GroupBuy
+import com.moongchijang.domain.groupbuy.domain.entity.GroupBuyStatus
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.LocalDate
 
 @Schema(description = "찜 목록 카드 아이템")
 data class WishlistItemResponse(
 
-    @field:Schema(description = "상품 ID", example = "101")
-    val productId: Long,
+    @field:Schema(description = "찜 대상 유형", example = "PRODUCT")
+    val targetType: WishlistTargetType,
+
+    @field:Schema(description = "상품 ID. 레거시 공구 찜이면 null", example = "101")
+    val productId: Long?,
+
+    @field:Schema(description = "레거시 공구 ID. 상품 찜이면 null", example = "201")
+    val groupBuyId: Long?,
 
     @field:Schema(description = "대표 썸네일 URL")
     val thumbnailUrl: String?,
@@ -45,7 +53,9 @@ data class WishlistItemResponse(
             activeTogetherRoomCount: Long,
         ): WishlistItemResponse {
             return WishlistItemResponse(
+                targetType = WishlistTargetType.PRODUCT,
                 productId = product.id,
+                groupBuyId = null,
                 thumbnailUrl = thumbnailUrl,
                 storeName = product.store.name,
                 regionLabel = product.store.region.label,
@@ -57,5 +67,25 @@ data class WishlistItemResponse(
                 isWishlisted = true,
             )
         }
+
+        fun fromLegacyGroupBuy(
+            groupBuy: GroupBuy,
+            thumbnailUrl: String?,
+        ): WishlistItemResponse = WishlistItemResponse(
+            targetType = WishlistTargetType.LEGACY_GROUP_BUY,
+            productId = null,
+            groupBuyId = groupBuy.id,
+            thumbnailUrl = thumbnailUrl,
+            storeName = groupBuy.store.name,
+            regionLabel = groupBuy.store.region.label,
+            productName = groupBuy.productName,
+            unitPrice = groupBuy.price,
+            minQuantity = groupBuy.minQuantity ?: groupBuy.targetQuantity,
+            pickupAvailableFrom = groupBuy.pickupDate,
+            activeTogetherRoomCount = if (groupBuy.status in ACTIVE_ROOM_STATUSES) 1 else 0,
+            isWishlisted = true,
+        )
+
+        private val ACTIVE_ROOM_STATUSES = setOf(GroupBuyStatus.IN_PROGRESS, GroupBuyStatus.ACHIEVED)
     }
 }

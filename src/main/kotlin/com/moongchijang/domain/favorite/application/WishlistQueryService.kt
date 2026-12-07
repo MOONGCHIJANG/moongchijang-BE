@@ -47,18 +47,27 @@ class WishlistQueryService(
             userId, sort, pageable.pageNumber, pageable.pageSize
         )
 
-        val page = favoriteRepository.findWishlistProducts(userId, sort, pageable)
-        val activeRoomCounts = groupBuyRepository.countByProductIdInAndStatusIn(page.content.map { it.id })
+        val page = favoriteRepository.findWishlistFavorites(userId, sort, pageable)
+        val activeRoomCounts = groupBuyRepository.countByProductIdInAndStatusIn(
+            page.content.mapNotNull { it.product?.id },
+        )
             .associate { it.productId to it.roomCount }
         val response = WishlistPageResponse.from(
             page = page,
-            itemMapper = { product ->
-                WishlistItemResponse.from(
-                    product = product,
-                    thumbnailUrl = s3ImageReferenceResolver.resolveForRead(product.thumbnailKey),
-                    pickupAvailableFrom = today.plusDays(product.preparationDays.toLong()),
-                    activeTogetherRoomCount = activeRoomCounts[product.id] ?: 0,
-                )
+            itemMapper = { favorite ->
+                favorite.product?.let { product ->
+                    WishlistItemResponse.from(
+                        product = product,
+                        thumbnailUrl = s3ImageReferenceResolver.resolveForRead(product.thumbnailKey),
+                        pickupAvailableFrom = today.plusDays(product.preparationDays.toLong()),
+                        activeTogetherRoomCount = activeRoomCounts[product.id] ?: 0,
+                    )
+                } ?: favorite.groupBuy?.let { groupBuy ->
+                    WishlistItemResponse.fromLegacyGroupBuy(
+                        groupBuy = groupBuy,
+                        thumbnailUrl = s3ImageReferenceResolver.resolveForRead(groupBuy.thumbnailKey),
+                    )
+                } ?: error("Favorite must reference a product or group buy")
             },
         )
 

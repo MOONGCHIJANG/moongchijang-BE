@@ -1,7 +1,10 @@
 package com.moongchijang.domain.favorite.application
 
 import com.moongchijang.domain.favorite.application.dto.WishSortType
+import com.moongchijang.domain.favorite.application.dto.WishlistTargetType
+import com.moongchijang.domain.favorite.domain.entity.Favorite
 import com.moongchijang.domain.favorite.domain.repository.FavoriteRepository
+import com.moongchijang.domain.groupbuy.domain.entity.GroupBuyStatus
 import com.moongchijang.domain.groupbuy.domain.repository.GroupBuyRepository
 import com.moongchijang.domain.product.domain.entity.Product
 import com.moongchijang.domain.product.domain.entity.ProductStorageType
@@ -9,6 +12,8 @@ import com.moongchijang.domain.store.domain.entity.DistrictType
 import com.moongchijang.domain.store.domain.entity.RegionType
 import com.moongchijang.domain.store.domain.entity.Store
 import com.moongchijang.global.util.S3ImageReferenceResolver
+import com.moongchijang.support.GroupBuyFixture
+import com.moongchijang.support.UserFixture
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -45,14 +50,15 @@ class WishlistQueryServiceTest {
         val userId = 1L
         val pageable = PageRequest.of(0, 20)
         val product = product(id = 101L, preparationDays = 3)
-        `when`(favoriteRepository.findWishlistProducts(userId, WishSortType.LATEST, pageable))
-            .thenReturn(PageImpl(listOf(product), pageable, 1))
+        val favorite = Favorite(user = UserFixture.createKakaoUser(id = userId), product = product)
+        `when`(favoriteRepository.findWishlistFavorites(userId, WishSortType.LATEST, pageable))
+            .thenReturn(PageImpl(listOf(favorite), pageable, 1))
         `when`(s3ImageReferenceResolver.resolveForRead(product.thumbnailKey)).thenReturn("https://cdn.example.com/product.jpg")
 
         val result = service.getWishlist(userId, WishSortType.LATEST, pageable)
         val card = result.content.single()
 
-        verify(favoriteRepository).findWishlistProducts(userId, WishSortType.LATEST, pageable)
+        verify(favoriteRepository).findWishlistFavorites(userId, WishSortType.LATEST, pageable)
         verify(groupBuyRepository).countByProductIdInAndStatusIn(
             listOf(product.id),
             setOf(
@@ -61,6 +67,8 @@ class WishlistQueryServiceTest {
             ),
         )
         assertEquals(101L, card.productId)
+        assertEquals(WishlistTargetType.PRODUCT, card.targetType)
+        assertEquals(null, card.groupBuyId)
         assertEquals("https://cdn.example.com/product.jpg", card.thumbnailUrl)
         assertEquals("상품 찜 테스트 매장", card.storeName)
         assertEquals("서울", card.regionLabel)
@@ -75,16 +83,44 @@ class WishlistQueryServiceTest {
     fun `인기순과 가격순은 저장소 정렬 조건으로 전달한다`() {
         val userId = 2L
         val pageable = PageRequest.of(0, 10)
-        `when`(favoriteRepository.findWishlistProducts(userId, WishSortType.POPULAR, pageable))
+        `when`(favoriteRepository.findWishlistFavorites(userId, WishSortType.POPULAR, pageable))
             .thenReturn(PageImpl(emptyList(), pageable, 0))
-        `when`(favoriteRepository.findWishlistProducts(userId, WishSortType.PRICE_ASC, pageable))
+        `when`(favoriteRepository.findWishlistFavorites(userId, WishSortType.PRICE_ASC, pageable))
             .thenReturn(PageImpl(emptyList(), pageable, 0))
 
         service.getWishlist(userId, WishSortType.POPULAR, pageable)
         service.getWishlist(userId, WishSortType.PRICE_ASC, pageable)
 
-        verify(favoriteRepository).findWishlistProducts(userId, WishSortType.POPULAR, pageable)
-        verify(favoriteRepository).findWishlistProducts(userId, WishSortType.PRICE_ASC, pageable)
+        verify(favoriteRepository).findWishlistFavorites(userId, WishSortType.POPULAR, pageable)
+        verify(favoriteRepository).findWishlistFavorites(userId, WishSortType.PRICE_ASC, pageable)
+    }
+
+    @Test
+    fun `상품 연결이 없는 기존 공구 찜도 레거시 카드로 반환한다`() {
+        val userId = 3L
+        val pageable = PageRequest.of(0, 10)
+        val groupBuy = GroupBuyFixture.createGroupBuy(
+            id = 301L,
+            status = GroupBuyStatus.IN_PROGRESS,
+            price = 8_000,
+        ).apply {
+            productName = "기존 공구 상품"
+            minQuantity = 3
+            thumbnailKey = "group-buys/legacy.jpg"
+        }
+        val favorite = Favorite(user = UserFixture.createKakaoUser(id = userId), groupBuy = groupBuy)
+        `when`(favoriteRepository.findWishlistFavorites(userId, WishSortType.LATEST, pageable))
+            .thenReturn(PageImpl(listOf(favorite), pageable, 1))
+
+        val card = service.getWishlist(userId, WishSortType.LATEST, pageable).content.single()
+
+        assertEquals(WishlistTargetType.LEGACY_GROUP_BUY, card.targetType)
+        assertEquals(null, card.productId)
+        assertEquals(301L, card.groupBuyId)
+        assertEquals("기존 공구 상품", card.productName)
+        assertEquals(8_000, card.unitPrice)
+        assertEquals(3, card.minQuantity)
+        assertEquals(1, card.activeTogetherRoomCount)
     }
 
     private fun product(id: Long, preparationDays: Int) = Product(

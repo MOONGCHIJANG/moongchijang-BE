@@ -1,6 +1,6 @@
 package com.moongchijang.domain.favorite.application.dto
 
-import com.moongchijang.domain.product.domain.entity.Product
+import com.moongchijang.domain.favorite.domain.entity.Favorite
 import io.swagger.v3.oas.annotations.media.Schema
 import org.springframework.data.domain.Page
 
@@ -25,8 +25,8 @@ data class WishlistPageResponse(
 ) {
     companion object {
         fun from(
-            page: Page<Product>,
-            itemMapper: (Product) -> WishlistItemResponse,
+            page: Page<Favorite>,
+            itemMapper: (Favorite) -> WishlistItemResponse,
         ): WishlistPageResponse {
             return WishlistPageResponse(
                 content = page.content.map(itemMapper),

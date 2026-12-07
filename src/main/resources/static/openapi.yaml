@@ -1615,6 +1615,7 @@ paths:
         사용자가 찜한 상품을 최신순·인기순·가격순으로 조회한다.
         찜 카드는 상품·매장 정보와 최소 수량, 상품 준비 기간 기준 픽업 시작일을 제공하며
         공구 진행률·참여자 수·마감 임박 정보는 제공하지 않는다.
+        상품 연결이 없는 기존 공구 찜은 `targetType=LEGACY_GROUP_BUY`로 반환한다.
       security:
         - bearerAuth: []
       parameters:
@@ -5385,9 +5386,11 @@ components:
 
     WishlistItemResponse:
       type: object
-      required: [productId, thumbnailUrl, storeName, regionLabel, productName, unitPrice, minQuantity, pickupAvailableFrom, activeTogetherRoomCount, isWishlisted]
+      required: [targetType, productId, groupBuyId, thumbnailUrl, storeName, regionLabel, productName, unitPrice, minQuantity, pickupAvailableFrom, activeTogetherRoomCount, isWishlisted]
       properties:
-        productId: { type: integer, format: int64, description: 상품 ID }
+        targetType: { type: string, enum: [PRODUCT, LEGACY_GROUP_BUY], description: PRODUCT=상품 찜 / LEGACY_GROUP_BUY=상품 연결이 없는 기존 공구 찜 }
+        productId: { type: integer, format: int64, nullable: true, description: 상품 ID. LEGACY_GROUP_BUY이면 null }
+        groupBuyId: { type: integer, format: int64, nullable: true, description: 기존 공구 ID. PRODUCT이면 null }
         thumbnailUrl: { type: string, nullable: true, description: 대표 썸네일 URL }
         storeName: { type: string }
         regionLabel: { type: string, description: 시/도 한글 라벨, example: 서울 }

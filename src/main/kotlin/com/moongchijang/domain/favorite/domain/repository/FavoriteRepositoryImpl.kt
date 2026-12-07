@@ -1,12 +1,13 @@
 package com.moongchijang.domain.favorite.domain.repository
 
 import com.moongchijang.domain.favorite.application.dto.WishSortType
+import com.moongchijang.domain.favorite.domain.entity.Favorite
 import com.moongchijang.domain.favorite.domain.entity.QFavorite.favorite
 import com.moongchijang.domain.groupbuy.domain.entity.GroupBuyStatus
 import com.moongchijang.domain.groupbuy.domain.entity.QGroupBuy
-import com.moongchijang.domain.product.domain.entity.Product
+import com.moongchijang.domain.groupbuy.domain.entity.QGroupBuy.groupBuy
 import com.moongchijang.domain.product.domain.entity.QProduct.product
-import com.moongchijang.domain.store.domain.entity.QStore.store
+import com.moongchijang.domain.store.domain.entity.QStore
 import com.querydsl.core.types.OrderSpecifier
 import com.querydsl.jpa.impl.JPAQueryFactory
 import org.springframework.data.domain.Page
@@ -19,17 +20,21 @@ class FavoriteRepositoryImpl(
     private val queryFactory: JPAQueryFactory,
 ) : FavoriteRepositoryCustom {
 
-    override fun findWishlistProducts(
+    override fun findWishlistFavorites(
         userId: Long,
         sort: WishSortType,
         pageable: Pageable,
-    ): Page<Product> {
-        val where = favorite.user.id.eq(userId).and(favorite.product.isNotNull)
+    ): Page<Favorite> {
+        val where = favorite.user.id.eq(userId)
+        val productStore = QStore("wishlistProductStore")
+        val groupBuyStore = QStore("wishlistGroupBuyStore")
         val contentQuery = queryFactory
-            .select(product)
+            .select(favorite)
             .from(favorite)
-            .join(favorite.product, product)
-            .join(product.store, store).fetchJoin()
+            .leftJoin(favorite.product, product).fetchJoin()
+            .leftJoin(product.store, productStore).fetchJoin()
+            .leftJoin(favorite.groupBuy, groupBuy).fetchJoin()
+            .leftJoin(groupBuy.store, groupBuyStore).fetchJoin()
 
         if (sort == WishSortType.POPULAR) {
             val activeGroupBuy = QGroupBuy("wishlistActiveGroupBuy")
@@ -39,8 +44,8 @@ class FavoriteRepositoryImpl(
                         .and(activeGroupBuy.status.`in`(ACTIVE_ROOM_STATUSES)),
                 )
                 .where(where)
-                .groupBy(product.id)
-                .orderBy(activeGroupBuy.id.count().desc(), product.id.desc())
+                .groupBy(favorite.id)
+                .orderBy(activeGroupBuy.id.count().desc(), favorite.id.desc())
         } else {
             contentQuery
                 .where(where)
@@ -55,7 +60,6 @@ class FavoriteRepositoryImpl(
         val total = queryFactory
             .select(favorite.count())
             .from(favorite)
-            .join(favorite.product, product)
             .where(where)
             .fetchOne() ?: 0L
 
