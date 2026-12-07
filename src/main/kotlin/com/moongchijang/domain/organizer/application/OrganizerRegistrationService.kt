@@ -53,7 +53,13 @@ class OrganizerRegistrationService(
     fun verifyIdentity(userId: Long, verificationId: String): OrganizerIdentityVerificationResponse {
         val identity = organizerVerificationGateway.verifyIdentity(verificationId)
         val now = clock.kstNow()
-        val saved = organizerIdentityVerificationRepository.findById(userId).orElse(null)?.apply {
+        val currentVerification = organizerIdentityVerificationRepository.findByUserIdForUpdate(userId).orElse(null)
+        if (currentVerification != null &&
+            normalizeName(personalInfoManager.decryptSensitiveValue(currentVerification.verifiedNameEncrypted)) != normalizeName(identity.legalName)
+        ) {
+            organizerSettlementAccountRepository.deleteByUserId(userId)
+        }
+        val saved = currentVerification?.apply {
             provider = identity.provider
             providerVerificationId = identity.providerVerificationId
             verifiedNameEncrypted = personalInfoManager.encryptSensitiveValue(identity.legalName)
@@ -95,7 +101,7 @@ class OrganizerRegistrationService(
         userId: Long,
         request: OrganizerAccountHolderVerificationRequest,
     ): OrganizerAccountHolderVerificationResponse {
-        val identity = organizerIdentityVerificationRepository.findById(userId).orElseThrow {
+        val identity = organizerIdentityVerificationRepository.findByUserIdForUpdate(userId).orElseThrow {
             CustomException(ErrorCode.ORGANIZER_IDENTITY_VERIFICATION_REQUIRED)
         }
         val normalizedAccountNumber = request.accountNumber.replace("-", "")

@@ -61,7 +61,7 @@ class OrganizerRegistrationServiceTest {
         `when`(verificationGateway.verifyIdentity("verification-id")).thenReturn(
             VerifiedOrganizerIdentity("DEV", "verification-id", "이준교", "ci-value"),
         )
-        `when`(identityVerificationRepository.findById(1L)).thenReturn(Optional.empty())
+        `when`(identityVerificationRepository.findByUserIdForUpdate(1L)).thenReturn(Optional.empty())
         `when`(personalInfoManager.encryptSensitiveValue("이준교")).thenReturn("encrypted-name")
         `when`(personalInfoManager.hashSensitiveValue("ci-value")).thenReturn("hashed-ci")
 
@@ -83,7 +83,7 @@ class OrganizerRegistrationServiceTest {
             verifiedNameEncrypted = "encrypted-name",
             verifiedAt = LocalDateTime.of(2026, 12, 7, 12, 0),
         )
-        `when`(identityVerificationRepository.findById(1L)).thenReturn(Optional.of(identity))
+        `when`(identityVerificationRepository.findByUserIdForUpdate(1L)).thenReturn(Optional.of(identity))
         `when`(personalInfoManager.decryptSensitiveValue("encrypted-name")).thenReturn("이준교")
         `when`(verificationGateway.verifyAccountHolder("004", "110000000000")).thenReturn(
             VerifiedOrganizerAccountHolder("DEV", "account-verification-id", "다른 사용자"),
@@ -97,6 +97,27 @@ class OrganizerRegistrationServiceTest {
         assertThat(response.matched).isFalse()
         assertThat(response.settlementAccount).isNull()
         verify(settlementAccountRepository, never()).save(org.mockito.ArgumentMatchers.any())
+    }
+
+    @Test
+    fun `본인인증 실명이 변경되면 기존 정산 계좌를 삭제한다`() {
+        val currentIdentity = OrganizerIdentityVerification(
+            userId = 1L,
+            provider = "DEV",
+            providerVerificationId = "old-verification-id",
+            verifiedNameEncrypted = "old-encrypted-name",
+            verifiedAt = LocalDateTime.of(2026, 12, 7, 12, 0),
+        )
+        `when`(identityVerificationRepository.findByUserIdForUpdate(1L)).thenReturn(Optional.of(currentIdentity))
+        `when`(verificationGateway.verifyIdentity("new-verification-id")).thenReturn(
+            VerifiedOrganizerIdentity("DEV", "new-verification-id", "테스트 사용자"),
+        )
+        `when`(personalInfoManager.decryptSensitiveValue("old-encrypted-name")).thenReturn("이준교")
+        `when`(personalInfoManager.encryptSensitiveValue("테스트 사용자")).thenReturn("new-encrypted-name")
+
+        service.verifyIdentity(1L, "new-verification-id")
+
+        verify(settlementAccountRepository).deleteByUserId(1L)
     }
 
     @Test

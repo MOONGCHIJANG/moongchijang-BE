@@ -5,6 +5,9 @@ import com.moongchijang.domain.groupbuy.domain.repository.GroupBuyRequestReposit
 import com.moongchijang.domain.groupbuy.domain.repository.GroupBuyRequestStatusHistoryRepository
 import com.moongchijang.domain.notification.domain.repository.NotificationDispatchHistoryRepository
 import com.moongchijang.domain.notification.domain.repository.NotificationRepository
+import com.moongchijang.domain.organizer.domain.repository.OrganizerAgreementsRepository
+import com.moongchijang.domain.organizer.domain.repository.OrganizerIdentityVerificationRepository
+import com.moongchijang.domain.organizer.domain.repository.OrganizerSettlementAccountRepository
 import com.moongchijang.domain.owner.domain.repository.OwnerGroupBuyRequestImageRepository
 import com.moongchijang.domain.owner.domain.repository.OwnerGroupBuyRequestRepository
 import com.moongchijang.domain.search.infrastructure.SearchHistoryRepository
@@ -17,6 +20,9 @@ import org.springframework.transaction.annotation.Transactional
 
 @Service
 class WithdrawalImmediateCleanupService(
+    private val organizerIdentityVerificationRepository: OrganizerIdentityVerificationRepository,
+    private val organizerAgreementsRepository: OrganizerAgreementsRepository,
+    private val organizerSettlementAccountRepository: OrganizerSettlementAccountRepository,
     private val sellerBusinessProfileRepository: SellerBusinessProfileRepository,
     private val sellerSettlementAccountRepository: SellerSettlementAccountRepository,
     private val storeStaffRepository: StoreStaffRepository,
@@ -41,12 +47,15 @@ class WithdrawalImmediateCleanupService(
         val deletedOwnerRequestImageCount = ownerGroupBuyRequestImageRepository.deleteByRequest_Owner_Id(userId)
         val deletedOwnerRequestCount = ownerGroupBuyRequestRepository.deleteByOwnerId(userId)
         val deletedStoreStaffCount = storeStaffRepository.deleteByUserId(userId)
+        val deletedOrganizerSettlementAccountCount = organizerSettlementAccountRepository.deleteByUserId(userId)
+        val deletedOrganizerAgreementCount = organizerAgreementsRepository.deleteByUserId(userId)
+        val deletedOrganizerIdentityVerificationCount = organizerIdentityVerificationRepository.deleteByUserId(userId)
         val deletedSellerSettlementCount = sellerSettlementAccountRepository.deleteByUserId(userId)
         val deletedSellerBusinessCount = sellerBusinessProfileRepository.deleteByUserId(userId)
         searchHistoryRepository.clear(userId)
 
         log.info(
-            "[WithdrawalImmediateCleanupService] 탈퇴 즉시파기 데이터 정리 완료: userId={}, notifications={}, dispatchHistories={}, groupBuyRequestHistories={}, groupBuyRequests={}, groupBuyOpenRequests={}, ownerRequestImages={}, ownerRequests={}, storeStaffs={}, sellerSettlementAccounts={}, sellerBusinessProfiles={}",
+            "[WithdrawalImmediateCleanupService] 탈퇴 즉시파기 데이터 정리 완료: userId={}, notifications={}, dispatchHistories={}, groupBuyRequestHistories={}, groupBuyRequests={}, groupBuyOpenRequests={}, ownerRequestImages={}, ownerRequests={}, storeStaffs={}, organizerSettlementAccounts={}, organizerAgreements={}, organizerIdentityVerifications={}, sellerSettlementAccounts={}, sellerBusinessProfiles={}",
             userId,
             deletedNotificationCount,
             deletedDispatchHistoryCount,
@@ -56,6 +65,9 @@ class WithdrawalImmediateCleanupService(
             deletedOwnerRequestImageCount,
             deletedOwnerRequestCount,
             deletedStoreStaffCount,
+            deletedOrganizerSettlementAccountCount,
+            deletedOrganizerAgreementCount,
+            deletedOrganizerIdentityVerificationCount,
             deletedSellerSettlementCount,
             deletedSellerBusinessCount,
         )
