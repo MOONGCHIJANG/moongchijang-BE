@@ -183,7 +183,7 @@ paths:
       summary: 총대 등록 상태 조회
       description: |
         방 개설 전 필요한 본인 확인, 계좌 예금주 확인, 필수 동의 3종의 완료 상태를 조회한다.
-        휴대폰 본인 확인은 기존 전화번호 인증 API(`/api/v1/auth/phone/verification-codes`)를 사용한다.
+        실명은 서버가 본인인증 사업자 결과에서 보관한 값만 사용하며 응답으로 제공하지 않는다.
       security:
         - bearerAuth: []
       responses:
@@ -196,13 +196,42 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
+  /api/v1/users/me/organizer/identity-verifications:
+    post:
+      tags: [Organizer]
+      summary: 총대 본인인증 결과 등록
+      description: |
+        본인인증 사업자가 발급한 인증 식별자로 총대 본인인증 결과를 등록한다.
+        개발 환경에서는 문서에 정의된 테스트 식별자만 사용할 수 있으며, 운영 환경은 외부 연동 전까지 완료 처리되지 않는다.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizerIdentityVerificationRequest'
+      responses:
+        '200':
+          description: 본인인증 등록 결과
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseOrganizerIdentityVerification'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          description: 운영 본인인증 연동 미설정
+
   /api/v1/users/me/organizer/account-holder-verification:
     post:
       tags: [Organizer]
       summary: 총대 정산 계좌 예금주 확인
       description: |
-        총대 등록 단계에서 입력한 본인 실명(`accountHolderName`)을 비교 기준으로 사용한다.
-        은행과 계좌번호로 조회한 예금주명이 해당 실명과 일치하는지 검증한다.
+        서버에 등록된 본인인증 실명과 은행·계좌번호로 조회한 예금주명을 비교한다.
+        본인 실명이나 예금주명은 요청으로 받지 않으며, 일치할 때만 암호화하여 저장한다.
         1원 송금 인증은 사용하지 않는다.
       security:
         - bearerAuth: []
@@ -223,6 +252,10 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: 본인인증 미완료
+        '503':
+          description: 운영 예금주 조회 연동 미설정
 
   /api/v1/users/me/organizer/agreements:
     put:
@@ -251,43 +284,6 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
-  /api/v1/users/me/organizer/room-opening-policy:
-    get:
-      tags: [Organizer]
-      summary: 총대 방 개설 한도 및 이력 조회
-      description: |
-        총대의 동시 진행 방 수, 방당 모집 금액·참여 인원 한도와 완료·실패 이력을 조회한다.
-        이 응답은 화면 노출용이며, 실제 방 개설 요청 시 서버가 한도와 자격을 다시 검증한다.
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: 방 개설 정책 및 이력
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiResponseOrganizerRoomOpeningPolicy'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-
-  /api/v1/users/me/transaction-restrictions:
-    get:
-      tags: [Organizer]
-      summary: 거래 제재 상태 조회
-      description: |
-        미납 누적에 따른 함께 사기 참여 제한과 이상 거래 탐지에 따른 총대 활동 보류 상태를 조회한다.
-        제재 여부는 화면 진입 안내용이며, 참여·방 개설 요청 시 서버가 최종 검증한다.
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: 거래 제재 상태
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiResponseTransactionRestrictionStatus'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
   /api/v1/users/me/role:
     patch:
       tags: [Auth]
@@ -5069,52 +5065,66 @@ components:
 
     OrganizerRegistrationStatus:
       type: object
-      required: [phoneVerified, accountHolderVerified, agreements, eligibleToOpenRoom]
+      required: [identityVerified, accountHolderVerified, personalUseAgreed, noAdditionalFeeAgreed, settlementAccountDisclosureAgreed, canOpenTogetherRoom]
       properties:
-        phoneVerified:
+        identityVerified:
           type: boolean
-          description: 휴대폰 본인 확인 완료 여부
+          description: 본인인증 완료 여부
         accountHolderVerified:
           type: boolean
           description: 가입자 실명과 예금주명이 일치하는 계좌 확인 완료 여부
-        agreements:
-          $ref: '#/components/schemas/OrganizerAgreements'
-        eligibleToOpenRoom:
+        personalUseAgreed:
+          type: boolean
+          description: 본인 소비 목적 및 재판매·영업 목적 금지 동의 여부
+        noAdditionalFeeAgreed:
+          type: boolean
+          description: 참여자에게 상품 대금 외 수수료·수고비를 받지 않는다는 동의 여부
+        settlementAccountDisclosureAgreed:
+          type: boolean
+          description: 정산을 위한 계좌 정보 제3자 제공 동의 여부
+        canOpenTogetherRoom:
           type: boolean
           description: 총대 등록 요건을 모두 충족해 방 개설을 진행할 수 있는지 여부
+        settlementAccount:
+          $ref: '#/components/schemas/OrganizerSettlementAccountSummary'
 
-    OrganizerAgreements:
+    OrganizerIdentityVerificationRequest:
       type: object
-      required: [purposeAndResaleAgreed, directTransactionAgreed, settlementInfoDisclosureAgreed]
+      required: [verificationId]
       properties:
-        purposeAndResaleAgreed:
-          type: boolean
-          description: 소비 목적 이용 및 재판매·영업 목적 이용 금지 동의
-        directTransactionAgreed:
-          type: boolean
-          description: 참여자 간 직접 거래 구조와 플랫폼의 결제 당사자 아님에 대한 동의
-        settlementInfoDisclosureAgreed:
-          type: boolean
-          description: 정산을 위한 총대 예금주명·계좌번호 참여자 공개 동의
+        verificationId:
+          type: string
+          maxLength: 100
+          description: 본인인증 사업자가 발급한 인증 식별자
+          example: dev-identity-jun
+
+    ApiResponseOrganizerIdentityVerification:
+      type: object
+      required: [success, data, error]
+      properties:
+        success: { type: boolean, example: true }
+        data:
+          type: object
+          required: [verified, verifiedAt]
+          properties:
+            verified: { type: boolean, example: true }
+            verifiedAt: { type: string, format: date-time }
+        error: { nullable: true, example: null }
 
     OrganizerAccountHolderVerificationRequest:
       type: object
-      required: [accountHolderName, bankCode, accountNumber]
+      required: [bankCode, accountNumber]
       properties:
-        accountHolderName:
-          type: string
-          minLength: 2
-          maxLength: 50
-          description: 총대 등록 단계에서 입력한 본인 실명. 조회된 예금주명과 비교하며 저장하지 않는다.
-          example: 이준교
         bankCode:
           type: string
           description: 은행 또는 증권사 코드
-          example: KOOKMIN
+          maxLength: 20
+          example: '004'
         accountNumber:
           type: string
-          description: 하이픈을 제외한 계좌번호
-          example: '123456789012'
+          pattern: '^[0-9-]{6,30}$'
+          description: 하이픈을 포함할 수 있는 계좌번호
+          example: '110-123-456789'
 
     ApiResponseOrganizerAccountHolderVerification:
       type: object
@@ -5122,136 +5132,43 @@ components:
       properties:
         success: { type: boolean, example: true }
         data:
-          type: object
-          required: [verified, accountHolderNameMasked]
-          properties:
-            verified:
-              type: boolean
-              description: 가입자 실명과 예금주명 일치 여부
-              example: true
-            accountHolderNameMasked:
-              type: string
-              nullable: true
-              description: 확인된 예금주명 마스킹 값
-              example: 이*교
+          $ref: '#/components/schemas/OrganizerAccountHolderVerificationResponse'
         error: { nullable: true, example: null }
+
+    OrganizerAccountHolderVerificationResponse:
+      type: object
+      required: [matched]
+      properties:
+        matched:
+          type: boolean
+          description: 본인인증 실명과 예금주명 일치 여부
+          example: true
+        settlementAccount:
+          $ref: '#/components/schemas/OrganizerSettlementAccountSummary'
+
+    OrganizerSettlementAccountSummary:
+      type: object
+      nullable: true
+      required: [bankCode, maskedAccountNumber, maskedAccountHolderName, verifiedAt]
+      properties:
+        bankCode: { type: string, example: '004' }
+        maskedAccountNumber: { type: string, example: '********6789' }
+        maskedAccountHolderName: { type: string, example: '이**' }
+        verifiedAt: { type: string, format: date-time }
 
     OrganizerAgreementsUpdateRequest:
       type: object
-      required: [purposeAndResaleAgreed, directTransactionAgreed, settlementInfoDisclosureAgreed]
+      required: [personalUseAgreed, noAdditionalFeeAgreed, settlementAccountDisclosureAgreed]
       properties:
-        purposeAndResaleAgreed:
+        personalUseAgreed:
           type: boolean
           example: true
-        directTransactionAgreed:
+        noAdditionalFeeAgreed:
           type: boolean
           example: true
         settlementInfoDisclosureAgreed:
           type: boolean
           example: true
-
-    ApiResponseOrganizerRoomOpeningPolicy:
-      type: object
-      required: [success, data, error]
-      properties:
-        success: { type: boolean, example: true }
-        data:
-          $ref: '#/components/schemas/OrganizerRoomOpeningPolicy'
-        error: { nullable: true, example: null }
-
-    OrganizerRoomOpeningPolicy:
-      type: object
-      required:
-        - activeRoomCount
-        - maxConcurrentRooms
-        - availableRoomSlots
-        - maxTargetAmount
-        - maxParticipants
-        - completedRoomCount
-        - failedRoomCount
-        - roomOpeningAllowed
-        - blockedReason
-      properties:
-        activeRoomCount:
-          type: integer
-          description: 현재 총대로 진행 중인 방 수
-          example: 2
-        maxConcurrentRooms:
-          type: integer
-          description: 동시에 개설·진행할 수 있는 방 수 한도
-          example: 5
-        availableRoomSlots:
-          type: integer
-          description: 추가로 개설할 수 있는 방 수
-          example: 3
-        maxTargetAmount:
-          type: integer
-          nullable: true
-          description: 방당 모집 금액 한도. 완료 이력 3회 미만 총대는 100,000원이며, 제한이 없으면 null
-          example: 100000
-        maxParticipants:
-          type: integer
-          description: 방당 총대 외 참여자 수 한도
-          example: 5
-        completedRoomCount:
-          type: integer
-          description: 총대 역할로 완료한 방 수
-          example: 3
-        failedRoomCount:
-          type: integer
-          description: 총대 역할로 실패·해산된 방 수
-          example: 1
-        roomOpeningAllowed:
-          type: boolean
-          description: 현재 방 개설 가능 여부
-          example: true
-        blockedReason:
-          type: string
-          nullable: true
-          description: 방 개설이 제한된 사유
-          enum: [ORGANIZER_REGISTRATION_INCOMPLETE, ACTIVE_ROOM_LIMIT_EXCEEDED, SUSPICIOUS_TRANSACTION_REVIEW]
-
-    ApiResponseTransactionRestrictionStatus:
-      type: object
-      required: [success, data, error]
-      properties:
-        success: { type: boolean, example: true }
-        data:
-          $ref: '#/components/schemas/TransactionRestrictionStatus'
-        error: { nullable: true, example: null }
-
-    TransactionRestrictionStatus:
-      type: object
-      required: [unpaidCount, participationRestricted, organizerActivityOnHold, restrictions]
-      properties:
-        unpaidCount:
-          type: integer
-          description: 정산 마감 시점까지 미입금한 누적 횟수
-          example: 1
-        participationRestricted:
-          type: boolean
-          description: 미납 누적에 따른 함께 사기 참여 제한 여부
-          example: false
-        organizerActivityOnHold:
-          type: boolean
-          description: 이상 거래 탐지에 따른 총대 방 개설 보류 여부
-          example: false
-        restrictions:
-          type: array
-          description: 현재 적용 중인 제한 목록
-          items:
-            type: object
-            required: [type, reason, startedAt]
-            properties:
-              type:
-                type: string
-                enum: [PARTICIPATION_RESTRICTION, ORGANIZER_ACTIVITY_HOLD]
-              reason:
-                type: string
-              startedAt:
-                type: string
-                format: date-time
-                description: UTC 기준 제한 시작 시각
 
     PasswordChangeRequest:
       type: object
