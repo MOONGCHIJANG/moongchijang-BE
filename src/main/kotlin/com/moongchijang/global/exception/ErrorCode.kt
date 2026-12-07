@@ -135,6 +135,10 @@ enum class ErrorCode(val code: Int, val message: String, val httpStatus: Int) {
     GROUPBUY_CONFIRMATION_DEADLINE_INVALID(400_309, "최종 확약 마감 시각이 올바르지 않습니다.", 400),
     GROUPBUY_CONFIRMATION_RESPONSE_NOT_AVAILABLE(409_313, "최종 확약 응답을 처리할 수 없습니다.", 409),
     GROUPBUY_CONFIRMATION_EXPIRED(409_314, "최종 확약 마감 시각이 지났습니다.", 409),
+    GROUPBUY_ORGANIZER_REGISTRATION_INCOMPLETE(409_315, "총대 등록을 완료한 후 방을 개설할 수 있어요.", 409),
+    GROUPBUY_ORGANIZER_ACTIVE_ROOM_LIMIT_EXCEEDED(409_316, "동시 진행 방 개설 한도를 초과했어요.", 409),
+    GROUPBUY_NEW_ORGANIZER_AMOUNT_LIMIT_EXCEEDED(409_317, "신규 총대의 방당 모집 금액 한도를 초과했어요.", 409),
+    GROUPBUY_ROOM_PARTICIPANT_LIMIT_EXCEEDED(409_318, "방당 참여 인원 한도를 초과했어요.", 409),
 
     // Payment(350~399)
     PAYMENT_INVALID_QUANTITY(400_350, "참여 수량이 올바르지 않습니다.", 400),

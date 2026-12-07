@@ -5,6 +5,9 @@ import com.moongchijang.domain.groupbuy.application.dto.TogetherBuyRoomCreatedRe
 import com.moongchijang.domain.groupbuy.domain.entity.GroupBuy
 import com.moongchijang.domain.groupbuy.domain.entity.GroupBuyStatus
 import com.moongchijang.domain.groupbuy.domain.repository.GroupBuyRepository
+import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicy
+import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicyService
+import com.moongchijang.domain.organizer.application.OrganizerRegistrationService
 import com.moongchijang.domain.participation.domain.entity.Participation
 import com.moongchijang.domain.participation.domain.repository.ParticipationRepository
 import com.moongchijang.domain.product.domain.entity.Product
@@ -27,6 +30,8 @@ class TogetherBuyRoomCommandService(
     private val participationRepository: ParticipationRepository,
     private val productRepository: ProductRepository,
     private val userRepository: UserRepository,
+    private val organizerRegistrationService: OrganizerRegistrationService,
+    private val organizerOpeningPolicyService: OrganizerOpeningPolicyService,
     private val storePickupPolicyService: StorePickupPolicyService,
     private val clock: Clock,
 ) {
@@ -35,12 +40,24 @@ class TogetherBuyRoomCommandService(
         if (!request.resaleProhibitionAgreed) {
             throw CustomException(ErrorCode.INVALID_INPUT)
         }
-        val organizer = userRepository.findByIdAndDeletedAtIsNull(userId)
+        val organizer = userRepository.findWithLockByIdAndDeletedAtIsNull(userId)
             ?: throw CustomException(ErrorCode.USER_NOT_FOUND)
         val product = productRepository.findWithStoreById(request.storeProductId)
             ?: throw CustomException(ErrorCode.PRODUCT_NOT_FOUND)
+        val registrationStatus = organizerRegistrationService.getStatus(userId)
+        if (!registrationStatus.canOpenTogetherRoom) {
+            throw CustomException(ErrorCode.GROUPBUY_ORGANIZER_REGISTRATION_INCOMPLETE)
+        }
+        val openingPolicy = organizerOpeningPolicyService.getPolicy(userId)
+        if (openingPolicy.activeRoomCount >= openingPolicy.maxConcurrentRooms) {
+            throw CustomException(
+                ErrorCode.GROUPBUY_ORGANIZER_ACTIVE_ROOM_LIMIT_EXCEEDED,
+                "동시 진행 방은 최대 ${openingPolicy.maxConcurrentRooms}개까지 개설할 수 있습니다.",
+            )
+        }
+        val roomMaxQuantity = resolveRoomMaxQuantity(product, openingPolicy)
 
-        validateProductAndQuantity(product, request)
+        validateProductAndQuantity(product, request, roomMaxQuantity)
         val paymentDeadline = findPaymentDeadline(product, request)
         val now = clock.kstNow()
         val room = groupBuyRepository.save(
@@ -55,7 +72,7 @@ class TogetherBuyRoomCommandService(
                 targetQuantity = product.minQuantity,
                 minQuantity = product.minQuantity,
                 currentQuantity = request.organizerQuantity,
-                maxQuantity = product.maxQuantity,
+                maxQuantity = roomMaxQuantity,
                 isSoloRoom = request.isSoloRoom,
                 resaleProhibitionAgreed = request.resaleProhibitionAgreed,
                 status = GroupBuyStatus.IN_PROGRESS,
@@ -83,7 +100,11 @@ class TogetherBuyRoomCommandService(
         return TogetherBuyRoomCreatedResponse.from(room, now)
     }
 
-    private fun validateProductAndQuantity(product: Product, request: TogetherBuyRoomCreateRequest) {
+    private fun validateProductAndQuantity(
+        product: Product,
+        request: TogetherBuyRoomCreateRequest,
+        roomMaxQuantity: Int,
+    ) {
         if (product.store.id != request.storeId ||
             product.status != ProductStatus.ACTIVE ||
             product.store.salesStatus != StoreSalesStatus.ACTIVE
@@ -91,10 +112,28 @@ class TogetherBuyRoomCommandService(
             throw CustomException(ErrorCode.GROUPBUY_ROOM_PRODUCT_NOT_AVAILABLE)
         }
         if (request.organizerQuantity !in 1..product.maxQuantity ||
-            (request.isSoloRoom && request.organizerQuantity < product.minQuantity)
-        ) {
+            (request.isSoloRoom && request.organizerQuantity < product.minQuantity)) {
             throw CustomException(ErrorCode.GROUPBUY_ROOM_INVALID_QUANTITY)
         }
+        if (request.organizerQuantity > roomMaxQuantity) {
+            throw CustomException(ErrorCode.GROUPBUY_NEW_ORGANIZER_AMOUNT_LIMIT_EXCEEDED)
+        }
+    }
+
+    private fun resolveRoomMaxQuantity(product: Product, policy: OrganizerOpeningPolicy): Int {
+        val maxRoomAmount = policy.maxRoomAmount ?: return product.maxQuantity
+        if (product.unitPrice == 0) {
+            return product.maxQuantity
+        }
+        val maxQuantityByAmount = maxRoomAmount / product.unitPrice
+        val roomMaxQuantity = minOf(product.maxQuantity, maxQuantityByAmount)
+        if (roomMaxQuantity < product.minQuantity) {
+            throw CustomException(
+                ErrorCode.GROUPBUY_NEW_ORGANIZER_AMOUNT_LIMIT_EXCEEDED,
+                "신규 총대의 방당 모집 금액 한도는 ${maxRoomAmount}원입니다.",
+            )
+        }
+        return roomMaxQuantity
     }
 
     private fun findPaymentDeadline(product: Product, request: TogetherBuyRoomCreateRequest): java.time.LocalDateTime {

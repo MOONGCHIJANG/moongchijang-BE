@@ -30,6 +30,8 @@ interface PaymentOrderRepository : JpaRepository<PaymentOrder, Long> {
         status: PaymentOrderStatus
     ): PaymentOrder?
 
+    fun countByGroupBuy_IdAndStatus(groupBuyId: Long, status: PaymentOrderStatus): Long
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query(
         """

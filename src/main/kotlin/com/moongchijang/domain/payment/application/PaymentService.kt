@@ -5,6 +5,8 @@ import com.moongchijang.domain.groupbuy.domain.entity.GroupBuyStatus
 import com.moongchijang.domain.groupbuy.domain.repository.GroupBuyRepository
 import com.moongchijang.domain.groupbuy.infrastructure.lock.RedisLockUtil
 import com.moongchijang.domain.groupbuy.application.dto.GroupBuyProgressCalculator
+import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicyService
+import com.moongchijang.domain.organizer.application.OrganizerProfileCommandService
 import com.moongchijang.domain.favorite.domain.repository.FavoriteRepository
 import com.moongchijang.domain.notification.application.discord.AdminDiscordAlertService
 import com.moongchijang.domain.notification.application.NotificationEventPublisher
@@ -57,6 +59,8 @@ class PaymentService(
     private val groupBuyRepository: GroupBuyRepository,
     private val userRepository: UserRepository,
     private val participationRepository: ParticipationRepository,
+    private val organizerOpeningPolicyService: OrganizerOpeningPolicyService,
+    private val organizerProfileCommandService: OrganizerProfileCommandService,
     private val favoriteRepository: FavoriteRepository,
     private val storeStaffRepository: StoreStaffRepository,
     private val paymentOrderRepository: PaymentOrderRepository,
@@ -120,6 +124,7 @@ class PaymentService(
             validatePerUserLimit(groupBuy, request.quantity)
             validateRemainingQuantity(groupBuy, request.quantity)
             validateNotParticipated(userId, groupBuyId)
+            validateOrganizerParticipantLimit(groupBuy)
 
             val amounts = calculateAmounts(groupBuy.price, request.quantity)
             val order = paymentOrderRepository.save(
@@ -587,6 +592,7 @@ class PaymentService(
         }
         if (groupBuy.status == GroupBuyStatus.ACHIEVED && groupBuy.currentQuantity >= groupBuy.maxQuantity) {
             groupBuy.transitionToCompletedWhenMaxQuantityReached()
+            groupBuy.organizer?.id?.let { organizerProfileCommandService.recordCompletedRoom(it, clock.utcNow()) }
         }
         val approvedAt = paymentResult.paidAt ?: clock.utcNow()
         val previousStatus = order.status
@@ -641,6 +647,19 @@ class PaymentService(
                 approvedAt = approvedAt,
             )
         )
+    }
+
+    private fun validateOrganizerParticipantLimit(groupBuy: GroupBuy) {
+        val organizerId = groupBuy.organizer?.id ?: return
+        val maxParticipants = organizerOpeningPolicyService.getPolicy(organizerId).maxParticipants
+        val occupiedSlots = participationRepository.countByGroupBuy_IdAndStatusNot(groupBuy.id, ParticipationStatus.CANCELLED) +
+            paymentOrderRepository.countByGroupBuy_IdAndStatus(groupBuy.id, PaymentOrderStatus.READY)
+        if (occupiedSlots >= maxParticipants) {
+            throw CustomException(
+                ErrorCode.GROUPBUY_ROOM_PARTICIPANT_LIMIT_EXCEEDED,
+                "방당 참여 인원은 최대 ${maxParticipants}명입니다.",
+            )
+        }
     }
 
     private fun publishApplyPaymentSuccessEvent(order: PaymentOrder, occurredAt: LocalDateTime) {

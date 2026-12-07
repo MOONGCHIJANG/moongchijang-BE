@@ -1,5 +1,6 @@
 package com.moongchijang.domain.organizer.presentation
 
+import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicyService
 import com.moongchijang.domain.organizer.application.OrganizerRegistrationService
 import com.moongchijang.domain.organizer.application.dto.OrganizerAccountHolderVerificationRequest
 import com.moongchijang.domain.organizer.application.dto.OrganizerAccountHolderVerificationResponse
@@ -7,6 +8,7 @@ import com.moongchijang.domain.organizer.application.dto.OrganizerAgreementsUpda
 import com.moongchijang.domain.organizer.application.dto.OrganizerIdentityVerificationRequest
 import com.moongchijang.domain.organizer.application.dto.OrganizerIdentityVerificationResponse
 import com.moongchijang.domain.organizer.application.dto.OrganizerRegistrationStatusResponse
+import com.moongchijang.domain.organizer.application.dto.OrganizerRoomOpeningPolicyResponse
 import com.moongchijang.domain.user.domain.entity.UserRole
 import com.moongchijang.global.response.ApiResponse
 import com.moongchijang.security.authorization.RequireCurrentRole
@@ -29,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController
 @Tag(name = "Organizer", description = "총대 등록")
 class OrganizerRegistrationController(
     private val organizerRegistrationService: OrganizerRegistrationService,
+    private val organizerOpeningPolicyService: OrganizerOpeningPolicyService,
 ) {
 
     @GetMapping("/registration")
@@ -53,6 +56,13 @@ class OrganizerRegistrationController(
         @Valid @RequestBody request: OrganizerAgreementsUpdateRequest,
     ): ResponseEntity<ApiResponse<OrganizerRegistrationStatusResponse>> =
         ResponseEntity.ok(ApiResponse.success(organizerRegistrationService.updateAgreements(principal.id, request)))
+
+    @GetMapping("/room-opening-policy")
+    @Operation(summary = "총대 방 개설 한도 및 이력 조회")
+    fun getRoomOpeningPolicy(
+        @AuthenticationPrincipal principal: CustomUserPrincipal,
+    ): ResponseEntity<ApiResponse<OrganizerRoomOpeningPolicyResponse>> =
+        ResponseEntity.ok(ApiResponse.success(organizerOpeningPolicyService.getRoomOpeningPolicy(principal.id)))
 
     @PostMapping("/account-holder-verification")
     @Operation(summary = "총대 정산 계좌 예금주 확인")

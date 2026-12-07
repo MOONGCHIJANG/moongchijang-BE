@@ -1,6 +1,7 @@
 package com.moongchijang.domain.organizer.application.dto
 
 import io.swagger.v3.oas.annotations.media.Schema
+import com.moongchijang.domain.organizer.domain.entity.OrganizerRoomOpeningBlockReason
 import jakarta.validation.constraints.AssertTrue
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Pattern
@@ -61,4 +62,16 @@ data class OrganizerIdentityVerificationResponse(
 data class OrganizerAccountHolderVerificationResponse(
     val matched: Boolean,
     val settlementAccount: OrganizerSettlementAccountSummaryResponse?,
+)
+
+data class OrganizerRoomOpeningPolicyResponse(
+    val activeRoomCount: Int,
+    val maxConcurrentRooms: Int,
+    val availableRoomSlots: Int,
+    val maxRoomAmount: Int?,
+    val maxParticipants: Int,
+    val completedRoomCount: Int,
+    val isNewOrganizer: Boolean,
+    val roomOpeningAllowed: Boolean,
+    val blockedReason: OrganizerRoomOpeningBlockReason?,
 )

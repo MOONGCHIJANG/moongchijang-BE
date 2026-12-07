@@ -79,6 +79,8 @@ interface ParticipationRepository : JpaRepository<Participation, Long> {
 
     fun findByUserIdAndGroupBuyId(userId: Long, groupBuyId: Long): Participation?
 
+    fun countByGroupBuy_IdAndStatusNot(groupBuyId: Long, status: ParticipationStatus): Long
+
     @Query(
         """
         select p
