@@ -1,45 +1,53 @@
 package com.moongchijang.domain.favorite.domain.repository
 
-import com.moongchijang.domain.favorite.application.dto.WishFilterType
 import com.moongchijang.domain.favorite.application.dto.WishSortType
 import com.moongchijang.domain.favorite.domain.entity.QFavorite.favorite
-import com.moongchijang.domain.groupbuy.domain.entity.GroupBuy
 import com.moongchijang.domain.groupbuy.domain.entity.GroupBuyStatus
-import com.moongchijang.domain.groupbuy.domain.entity.QGroupBuy.groupBuy
+import com.moongchijang.domain.groupbuy.domain.entity.QGroupBuy
+import com.moongchijang.domain.product.domain.entity.Product
+import com.moongchijang.domain.product.domain.entity.QProduct.product
 import com.moongchijang.domain.store.domain.entity.QStore.store
-import com.querydsl.core.BooleanBuilder
 import com.querydsl.core.types.OrderSpecifier
-import com.querydsl.core.types.dsl.BooleanExpression
 import com.querydsl.jpa.impl.JPAQueryFactory
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Repository
-import java.time.LocalDateTime
 
 @Repository
 class FavoriteRepositoryImpl(
     private val queryFactory: JPAQueryFactory,
 ) : FavoriteRepositoryCustom {
 
-    override fun findWishlistGroupBuys(
+    override fun findWishlistProducts(
         userId: Long,
-        filter: WishFilterType,
-        excludeClosed: Boolean,
         sort: WishSortType,
         pageable: Pageable,
-        now: LocalDateTime,
-    ): Page<GroupBuy> {
-        val where = buildWhere(userId, filter, excludeClosed, now)
-        val orderSpecifiers = buildOrderSpecifiers(sort)
-
-        val content = queryFactory
-            .select(groupBuy)
+    ): Page<Product> {
+        val where = favorite.user.id.eq(userId).and(favorite.product.isNotNull)
+        val contentQuery = queryFactory
+            .select(product)
             .from(favorite)
-            .join(favorite.groupBuy, groupBuy)
-            .join(groupBuy.store, store).fetchJoin()
-            .where(where)
-            .orderBy(*orderSpecifiers.toTypedArray())
+            .join(favorite.product, product)
+            .join(product.store, store).fetchJoin()
+
+        if (sort == WishSortType.POPULAR) {
+            val activeGroupBuy = QGroupBuy("wishlistActiveGroupBuy")
+            contentQuery
+                .leftJoin(activeGroupBuy).on(
+                    activeGroupBuy.product.eq(product)
+                        .and(activeGroupBuy.status.`in`(ACTIVE_ROOM_STATUSES)),
+                )
+                .where(where)
+                .groupBy(product.id)
+                .orderBy(activeGroupBuy.id.count().desc(), product.id.desc())
+        } else {
+            contentQuery
+                .where(where)
+                .orderBy(*buildOrderSpecifiers(sort).toTypedArray())
+        }
+
+        val content = contentQuery
             .offset(pageable.offset)
             .limit(pageable.pageSize.toLong())
             .fetch()
@@ -47,28 +55,11 @@ class FavoriteRepositoryImpl(
         val total = queryFactory
             .select(favorite.count())
             .from(favorite)
-            .join(favorite.groupBuy, groupBuy)
+            .join(favorite.product, product)
             .where(where)
             .fetchOne() ?: 0L
 
         return PageImpl(content, pageable, total)
-    }
-
-    private fun buildWhere(
-        userId: Long,
-        filter: WishFilterType,
-        excludeClosed: Boolean,
-        now: LocalDateTime,
-    ): BooleanBuilder {
-        val builder = BooleanBuilder()
-            .and(favorite.user.id.eq(userId))
-
-        if (excludeClosed && filter == WishFilterType.ALL) {
-            builder.and(isOpen(now))
-        }
-
-        filterPredicate(filter, now)?.let { builder.and(it) }
-        return builder
     }
 
     private fun buildOrderSpecifiers(sort: WishSortType): List<OrderSpecifier<*>> {
@@ -77,23 +68,15 @@ class FavoriteRepositoryImpl(
                 favorite.createdAt.desc(),
                 favorite.id.desc(),
             )
-            WishSortType.DEADLINE -> listOf(
-                groupBuy.deadline.asc(),
+            WishSortType.POPULAR -> error("POPULAR 정렬은 활성 함께 사기 방 조인이 필요합니다.")
+            WishSortType.PRICE_ASC -> listOf(
+                product.unitPrice.asc(),
                 favorite.id.desc(),
             )
         }
     }
 
-    private fun filterPredicate(filter: WishFilterType, now: LocalDateTime): BooleanExpression? {
-        return when (filter) {
-            WishFilterType.ALL -> null
-            WishFilterType.CLOSING_SOON -> isOpen(now)
-                .and(groupBuy.deadline.loe(now.plusDays(FavoriteRepositoryCustom.CLOSING_SOON_DAYS)))
-            WishFilterType.OPEN -> isOpen(now)
-        }
+    companion object {
+        private val ACTIVE_ROOM_STATUSES = setOf(GroupBuyStatus.IN_PROGRESS, GroupBuyStatus.ACHIEVED)
     }
-
-    private fun isOpen(now: LocalDateTime): BooleanExpression =
-        groupBuy.status.eq(GroupBuyStatus.IN_PROGRESS)
-            .and(groupBuy.deadline.gt(now))
 }
