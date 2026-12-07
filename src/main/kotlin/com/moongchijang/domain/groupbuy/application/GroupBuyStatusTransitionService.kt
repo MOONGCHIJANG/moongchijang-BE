@@ -6,6 +6,7 @@ import com.moongchijang.domain.participation.domain.entity.ParticipationStatus
 import com.moongchijang.domain.participation.domain.repository.ParticipationRepository
 import com.moongchijang.domain.groupbuy.domain.entity.GroupBuyStatus
 import com.moongchijang.domain.groupbuy.domain.repository.GroupBuyRepository
+import com.moongchijang.domain.organizer.application.OrganizerProfileCommandService
 import com.moongchijang.domain.store.domain.repository.StoreStaffRepository
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.data.domain.PageRequest
@@ -26,6 +27,7 @@ class GroupBuyStatusTransitionService(
     private val storeStaffRepository: StoreStaffRepository,
     private val notificationEventPublisher: NotificationEventPublisher,
     private val adminDiscordAlertService: AdminDiscordAlertService,
+    private val organizerProfileCommandService: OrganizerProfileCommandService,
     private val transactionManager: PlatformTransactionManager,
     private val clock: Clock,
     @Value("\${groupbuy.status-transition.batch-size:500}")
@@ -107,6 +109,7 @@ class GroupBuyStatusTransitionService(
                 }
                 GroupBuyStatus.ACHIEVED -> {
                     groupBuy.transitionToCompletedByDeadline(now)
+                    groupBuy.organizer?.id?.let { organizerProfileCommandService.recordCompletedRoom(it, now) }
                     achievedToCompleted++
                 }
                 else -> Unit

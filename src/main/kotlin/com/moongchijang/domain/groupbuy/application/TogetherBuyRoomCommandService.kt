@@ -111,15 +111,20 @@ class TogetherBuyRoomCommandService(
         ) {
             throw CustomException(ErrorCode.GROUPBUY_ROOM_PRODUCT_NOT_AVAILABLE)
         }
-        if (request.organizerQuantity !in 1..roomMaxQuantity ||
-            (request.isSoloRoom && request.organizerQuantity < product.minQuantity)
-        ) {
+        if (request.organizerQuantity !in 1..product.maxQuantity ||
+            (request.isSoloRoom && request.organizerQuantity < product.minQuantity)) {
             throw CustomException(ErrorCode.GROUPBUY_ROOM_INVALID_QUANTITY)
+        }
+        if (request.organizerQuantity > roomMaxQuantity) {
+            throw CustomException(ErrorCode.GROUPBUY_NEW_ORGANIZER_AMOUNT_LIMIT_EXCEEDED)
         }
     }
 
     private fun resolveRoomMaxQuantity(product: Product, policy: OrganizerOpeningPolicy): Int {
         val maxRoomAmount = policy.maxRoomAmount ?: return product.maxQuantity
+        if (product.unitPrice == 0) {
+            return product.maxQuantity
+        }
         val maxQuantityByAmount = maxRoomAmount / product.unitPrice
         val roomMaxQuantity = minOf(product.maxQuantity, maxQuantityByAmount)
         if (roomMaxQuantity < product.minQuantity) {

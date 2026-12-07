@@ -5,6 +5,9 @@ import com.moongchijang.domain.groupbuy.domain.entity.GroupBuyRequest
 import com.moongchijang.domain.groupbuy.domain.entity.GroupBuyStatus
 import com.moongchijang.domain.groupbuy.domain.repository.GroupBuyRepository
 import com.moongchijang.domain.groupbuy.infrastructure.lock.RedisLockUtil
+import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicyService
+import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicy
+import com.moongchijang.domain.organizer.application.OrganizerProfileCommandService
 import com.moongchijang.domain.favorite.domain.repository.FavoriteRepository
 import com.moongchijang.domain.notification.application.discord.AdminDiscordAlertService
 import com.moongchijang.domain.notification.application.NotificationEventPublisher
@@ -83,6 +86,12 @@ class PaymentServiceTest {
     private lateinit var participationRepository: ParticipationRepository
 
     @Mock
+    private lateinit var organizerOpeningPolicyService: OrganizerOpeningPolicyService
+
+    @Mock
+    private lateinit var organizerProfileCommandService: OrganizerProfileCommandService
+
+    @Mock
     private lateinit var favoriteRepository: FavoriteRepository
 
     @Mock
@@ -140,6 +149,8 @@ class PaymentServiceTest {
             groupBuyRepository = groupBuyRepository,
             userRepository = userRepository,
             participationRepository = participationRepository,
+            organizerOpeningPolicyService = organizerOpeningPolicyService,
+            organizerProfileCommandService = organizerProfileCommandService,
             favoriteRepository = favoriteRepository,
             storeStaffRepository = storeStaffRepository,
             paymentOrderRepository = paymentOrderRepository,
@@ -232,6 +243,27 @@ class PaymentServiceTest {
         assertEquals("01012345678", result.customerPhoneNumber)
         assertEquals("buyer@example.com", result.customerEmail)
         assertCounter("mcj_payment_order_created_total", 1.0, "result", "success", "reason", "none")
+    }
+
+    @Test
+    fun `총대 방의 참여 인원 한도에는 결제 대기 주문도 포함한다`() {
+        val user = UserFixture.createKakaoUser(id = 1L)
+        val groupBuy = createGroupBuy().apply { organizer = UserFixture.createKakaoUser(id = 99L) }
+        `when`(userRepository.findByIdAndDeletedAtIsNull(1L)).thenReturn(user)
+        `when`(groupBuyRepository.findWithLockById(10L)).thenReturn(Optional.of(groupBuy))
+        `when`(participationRepository.existsByUserIdAndGroupBuyId(1L, 10L)).thenReturn(false)
+        `when`(organizerOpeningPolicyService.getPolicy(99L)).thenReturn(
+            OrganizerOpeningPolicy(0, 0, 5, 10, 500_000),
+        )
+        `when`(participationRepository.countByGroupBuy_IdAndStatusNot(10L, ParticipationStatus.CANCELLED)).thenReturn(9L)
+        `when`(paymentOrderRepository.countByGroupBuy_IdAndStatus(10L, PaymentOrderStatus.READY)).thenReturn(1L)
+
+        val exception = assertThrows<CustomException> {
+            service.createPaymentOrder(10L, 1L, createOrderRequest(quantity = 1))
+        }
+
+        assertEquals(ErrorCode.GROUPBUY_ROOM_PARTICIPANT_LIMIT_EXCEEDED, exception.errorCode)
+        verify(paymentOrderRepository, never()).save(any(PaymentOrder::class.java))
     }
 
     @Test

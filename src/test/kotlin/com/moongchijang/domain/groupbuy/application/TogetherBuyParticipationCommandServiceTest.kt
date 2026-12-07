@@ -9,6 +9,7 @@ import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicy
 import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicyService
 import com.moongchijang.domain.participation.domain.entity.Participation
 import com.moongchijang.domain.participation.domain.repository.ParticipationRepository
+import com.moongchijang.domain.payment.domain.repository.PaymentOrderRepository
 import com.moongchijang.domain.user.domain.repository.UserRepository
 import com.moongchijang.global.exception.CustomException
 import com.moongchijang.global.exception.ErrorCode
@@ -36,12 +37,14 @@ class TogetherBuyParticipationCommandServiceTest {
     private val participationRepository: ParticipationRepository = mock(ParticipationRepository::class.java)
     private val userRepository: UserRepository = mock(UserRepository::class.java)
     private val organizerOpeningPolicyService: OrganizerOpeningPolicyService = mock(OrganizerOpeningPolicyService::class.java)
+    private val paymentOrderRepository: PaymentOrderRepository = mock(PaymentOrderRepository::class.java)
     private val clock = Clock.fixed(Instant.parse("2026-06-01T01:00:00Z"), ZoneOffset.UTC)
     private val service = TogetherBuyParticipationCommandService(
         groupBuyRepository = groupBuyRepository,
         participationRepository = participationRepository,
         userRepository = userRepository,
         organizerOpeningPolicyService = organizerOpeningPolicyService,
+        paymentOrderRepository = paymentOrderRepository,
         clock = clock,
     )
 
@@ -201,6 +204,23 @@ class TogetherBuyParticipationCommandServiceTest {
 
         assertThat(exception.errorCode).isEqualTo(ErrorCode.GROUPBUY_NEW_ORGANIZER_AMOUNT_LIMIT_EXCEEDED)
         verify(participationRepository, never()).save(any(Participation::class.java))
+    }
+
+    @Test
+    fun `총대가 없는 기존 방은 총대 정책 없이 참여할 수 있다`() {
+        val user = UserFixture.createKakaoUser(id = 2L)
+        val room = room().apply { organizer = null }
+        `when`(groupBuyRepository.findWithLockById(room.id)).thenReturn(Optional.of(room))
+        `when`(userRepository.findByIdAndDeletedAtIsNull(user.id!!)).thenReturn(user)
+        `when`(participationRepository.findByUserIdAndGroupBuyId(user.id!!, room.id)).thenReturn(null)
+        `when`(participationRepository.save(any(Participation::class.java))).thenAnswer { invocation ->
+            (invocation.arguments[0] as Participation).apply { id = 7L }
+        }
+
+        val response = service.upsert(room.id, user.id!!, TogetherBuyParticipationUpsertRequest(quantity = 1))
+
+        assertThat(response.participationId).isEqualTo(7L)
+        verify(organizerOpeningPolicyService, never()).getPolicy(anyLong())
     }
 
     private fun room(

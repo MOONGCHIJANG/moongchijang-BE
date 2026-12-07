@@ -189,6 +189,34 @@ class TogetherBuyRoomCommandServiceTest {
         assertThat(captor.value.maxQuantity).isEqualTo(5)
     }
 
+    @Test
+    fun `상품 수량은 유효하지만 신규 총대 금액 한도를 넘으면 한도 초과 오류를 반환한다`() {
+        val organizer = UserFixture.createKakaoUser(id = 1L)
+        val expensiveProduct = product(unitPrice = 100_000, minQuantity = 2, maxQuantity = 10)
+        `when`(userRepository.findWithLockByIdAndDeletedAtIsNull(1L)).thenReturn(organizer)
+        `when`(productRepository.findWithStoreById(20L)).thenReturn(expensiveProduct)
+
+        val exception = assertThrows<CustomException> { service.create(1L, request(organizerQuantity = 6)) }
+
+        assertThat(exception.errorCode).isEqualTo(ErrorCode.GROUPBUY_NEW_ORGANIZER_AMOUNT_LIMIT_EXCEEDED)
+    }
+
+    @Test
+    fun `무료 상품은 금액 한도 계산 없이 상품 최대 수량으로 방을 생성한다`() {
+        val organizer = UserFixture.createKakaoUser(id = 1L)
+        val freeProduct = product(unitPrice = 0, minQuantity = 1, maxQuantity = 10)
+        `when`(userRepository.findWithLockByIdAndDeletedAtIsNull(1L)).thenReturn(organizer)
+        `when`(productRepository.findWithStoreById(20L)).thenReturn(freeProduct)
+        `when`(pickupPolicyService.getAvailability(freeProduct.store.id, PICKUP_DATE, PICKUP_DATE)).thenReturn(availability())
+        `when`(groupBuyRepository.save(any(GroupBuy::class.java))).thenAnswer { it.arguments[0] as GroupBuy }
+
+        service.create(1L, request(organizerQuantity = 10))
+
+        val captor = ArgumentCaptor.forClass(GroupBuy::class.java)
+        verify(groupBuyRepository).save(captor.capture())
+        assertThat(captor.value.maxQuantity).isEqualTo(10)
+    }
+
     private fun request(
         storeId: Long = 10L,
         organizerQuantity: Int = 2,
