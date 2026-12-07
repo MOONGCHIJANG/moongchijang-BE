@@ -3741,6 +3741,25 @@ paths:
           $ref: '#/components/responses/NotFound'
 
   /api/v1/group-buys/{groupBuyId}/pickup:
+    get:
+      tags: [Pickup]
+      summary: 방 단위 픽업 안내 조회
+      description: 참여자는 수령 예정 정보와 총대 연락 수단을, 총대는 픽업에 필요한 매장·수량·QR 활성 시각을 조회한다. 참여자 QR은 제공하지 않는다.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/GroupBuyId'
+      responses:
+        '200':
+          description: 방 픽업 안내
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponseTogetherBuyPickupGuide'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
     put:
       tags: [GroupBuy]
       summary: 함께 사기 방 픽업 일시 변경
@@ -4141,27 +4160,6 @@ paths:
   # ─────────────────────────────────────────────────────────────
   # v2 Pickup & My together-buy page
   # ─────────────────────────────────────────────────────────────
-
-  /api/v1/group-buys/{groupBuyId}/pickup:
-    get:
-      tags: [Pickup]
-      summary: 방 단위 픽업 안내 조회
-      description: 참여자는 수령 예정 정보와 총대 연락 수단을, 총대는 픽업에 필요한 매장·수량·QR 활성 시각을 조회한다. 참여자 QR은 제공하지 않는다.
-      security:
-        - bearerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/GroupBuyId'
-      responses:
-        '200':
-          description: 방 픽업 안내
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiResponseTogetherBuyPickupGuide'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
 
   /api/v1/group-buys/{groupBuyId}/pickup/qr:
     get:
