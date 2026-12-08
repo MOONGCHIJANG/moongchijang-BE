@@ -25,6 +25,8 @@ business_rules:
   - 단가, 최소·최대 수량, 결제 마감은 클라이언트 값이 아닌 서버 상품·픽업 정책에서 결정한다.
   - 총대는 생성과 동시에 첫 참여자로 저장되며 재판매 금지 동의는 필수다.
   - 단독 구매 방은 총대 수량만으로 최소 수량을 만족해야 한다.
+  - `Idempotency-Key`가 있으면 같은 총대의 같은 키는 기존 방을 반환하고, 방·첫 참여·감사 이력을 중복 생성하지 않는다.
+  - 방 생성과 참여 수량·금액 변경·취소는 요청 ID와 전후 수량·금액을 append-only 감사 이력으로 남긴다. 민감 원문은 남기지 않는다.
 
 error_cases:
   - PRODUCT_NOT_FOUND
@@ -35,5 +37,8 @@ error_cases:
 testing_strategy:
   unit:
     - TogetherBuyRoomCommandServiceTest 정상 생성
+    - TogetherBuyRoomCommandServiceTest 동일 멱등 키 재시도는 기존 방 반환
     - TogetherBuyRoomCommandServiceTest 상품/매장 불일치 및 비활성 상품 거절
     - TogetherBuyRoomCommandServiceTest 픽업 시간대 재검증 및 단독 방 최소 수량 검증
+  integration:
+    - RoomCommandPersistenceIntegrationTest 생성 멱등 키·감사 이벤트 유니크 제약

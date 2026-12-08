@@ -19,9 +19,11 @@ import com.moongchijang.domain.user.domain.repository.UserRepository
 import com.moongchijang.global.exception.CustomException
 import com.moongchijang.global.exception.ErrorCode
 import com.moongchijang.global.time.kstNow
+import org.slf4j.MDC
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
+import java.util.UUID
 
 @Service
 @Transactional
@@ -33,15 +35,25 @@ class TogetherBuyRoomCommandService(
     private val organizerRegistrationService: OrganizerRegistrationService,
     private val organizerOpeningPolicyService: OrganizerOpeningPolicyService,
     private val storePickupPolicyService: StorePickupPolicyService,
+    private val roomTransitionAuditService: RoomTransitionAuditService,
     private val clock: Clock,
 ) {
 
-    fun create(userId: Long, request: TogetherBuyRoomCreateRequest): TogetherBuyRoomCreatedResponse {
+    fun create(userId: Long, request: TogetherBuyRoomCreateRequest, idempotencyKey: String? = null): TogetherBuyRoomCreatedResponse {
         if (!request.resaleProhibitionAgreed) {
             throw CustomException(ErrorCode.INVALID_INPUT)
         }
         val organizer = userRepository.findWithLockByIdAndDeletedAtIsNull(userId)
             ?: throw CustomException(ErrorCode.USER_NOT_FOUND)
+        val normalizedIdempotencyKey = idempotencyKey?.trim()?.takeIf { it.isNotEmpty() }
+        if (normalizedIdempotencyKey != null && normalizedIdempotencyKey.length > 100) {
+            throw CustomException(ErrorCode.INVALID_INPUT)
+        }
+        if (normalizedIdempotencyKey != null) {
+            groupBuyRepository.findByOrganizer_IdAndCreationIdempotencyKey(userId, normalizedIdempotencyKey)?.let {
+                return TogetherBuyRoomCreatedResponse.from(it, it.createdAt ?: clock.kstNow())
+            }
+        }
         val product = productRepository.findWithStoreById(request.storeProductId)
             ?: throw CustomException(ErrorCode.PRODUCT_NOT_FOUND)
         val registrationStatus = organizerRegistrationService.getStatus(userId)
@@ -84,21 +96,26 @@ class TogetherBuyRoomCommandService(
                 pickupTimeEnd = request.pickupSlotEnd,
                 pickupLocation = product.store.address,
                 pickupContact = product.store.phoneNumber,
+                creationIdempotencyKey = normalizedIdempotencyKey,
             ),
         )
-        participationRepository.save(
-            Participation(
+        val participation = Participation(
                 user = organizer,
                 groupBuy = room,
                 quantity = request.organizerQuantity,
                 productAmount = product.unitPrice * request.organizerQuantity,
                 feeAmount = 0,
                 totalAmount = product.unitPrice * request.organizerQuantity,
-            ),
         )
+        participationRepository.save(participation)
+        val requestId = requestId()
+        roomTransitionAuditService.roomCreated(room, organizer, requestId, now)
+        roomTransitionAuditService.participationUpserted(room, participation, organizer, null, null, requestId, now)
 
         return TogetherBuyRoomCreatedResponse.from(room, now)
     }
+
+    private fun requestId(): String = MDC.get("traceId") ?: "server-${UUID.randomUUID()}"
 
     private fun validateProductAndQuantity(
         product: Product,

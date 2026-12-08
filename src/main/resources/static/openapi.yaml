@@ -1040,8 +1040,17 @@ paths:
         총대가 매장 상품, 픽업 날짜·시간대, 본인 수량을 선택해 v2 함께 사기 방을 생성한다.
         단가·최소/최대 수량·픽업 가능 여부·결제 마감은 서버의 매장 상품 및 픽업 정책을 기준으로 검증·계산한다.
         `isSoloRoom=true`이면 초대·참여자 모집 없이 총대만 결제 가능한 방으로 생성된다.
+        `Idempotency-Key`를 지정하면 같은 총대의 동일한 재시도는 기존 방을 반환하며, 첫 참여와 감사 이력을 중복 생성하지 않는다.
       security:
         - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: 방 생성 재시도 식별 키. 같은 총대가 같은 키로 재시도하면 최초 생성 결과를 반환한다.
+          schema:
+            type: string
+            maxLength: 100
       requestBody:
         required: true
         content:

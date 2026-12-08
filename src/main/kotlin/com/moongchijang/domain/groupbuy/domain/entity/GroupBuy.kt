@@ -11,7 +11,15 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 
 @Entity
-@Table(name = "group_buys")
+@Table(
+    name = "group_buys",
+    uniqueConstraints = [
+        UniqueConstraint(
+            name = "uk_group_buys_organizer_creation_idempotency_key",
+            columnNames = ["organizer_user_id", "creation_idempotency_key"],
+        ),
+    ],
+)
 class GroupBuy(
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -105,6 +113,9 @@ class GroupBuy(
 
     @Column(name = "store_closed_pickup_change", nullable = false)
     var storeClosedPickupChange: Boolean = false,
+
+    @Column(name = "creation_idempotency_key", length = 100)
+    var creationIdempotencyKey: String? = null,
 
     @Column(nullable = false)
     var shareCount: Int = 0,

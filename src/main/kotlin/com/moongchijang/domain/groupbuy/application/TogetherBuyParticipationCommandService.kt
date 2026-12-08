@@ -18,9 +18,11 @@ import com.moongchijang.domain.user.domain.repository.UserRepository
 import com.moongchijang.global.exception.CustomException
 import com.moongchijang.global.exception.ErrorCode
 import com.moongchijang.global.time.kstNow
+import org.slf4j.MDC
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
+import java.util.UUID
 
 @Service
 @Transactional
@@ -30,6 +32,7 @@ class TogetherBuyParticipationCommandService(
     private val userRepository: UserRepository,
     private val organizerOpeningPolicyService: OrganizerOpeningPolicyService,
     private val paymentOrderRepository: PaymentOrderRepository,
+    private val roomTransitionAuditService: RoomTransitionAuditService,
     private val clock: Clock,
 ) {
     fun upsert(
@@ -50,6 +53,7 @@ class TogetherBuyParticipationCommandService(
         validateParticipantLimit(groupBuyId, existing, openingPolicy)
 
         val existingQuantity = existing?.quantity ?: 0
+        val existingAmount = existing?.productAmount
         val availableForUser = groupBuy.maxQuantity - (groupBuy.currentQuantity - existingQuantity)
         if (availableForUser < 1) {
             throw CustomException(ErrorCode.GROUPBUY_SOLD_OUT)
@@ -58,6 +62,9 @@ class TogetherBuyParticipationCommandService(
         val quantity = minOf(request.quantity, availableForUser)
         val quantityAdjusted = quantity != request.quantity
         validateNewOrganizerAmountLimit(groupBuy, existingQuantity, quantity, openingPolicy?.maxRoomAmount)
+        if (existing != null && existing.quantity == quantity) {
+            return existing.toResponse(groupBuy, quantityAdjusted)
+        }
         val participation = existing?.also {
             it.changeQuantity(quantity, groupBuy.price)
         } ?: Participation(
@@ -71,6 +78,15 @@ class TogetherBuyParticipationCommandService(
 
         groupBuy.adjustCurrentQuantityBy(quantity - existingQuantity)
         val saved = participationRepository.save(participation)
+        roomTransitionAuditService.participationUpserted(
+            room = groupBuy,
+            participation = saved,
+            actor = user,
+            beforeQuantity = existingQuantity.takeIf { existing != null },
+            beforeAmount = existingAmount,
+            requestId = requestId(),
+            now = clock.kstNow(),
+        )
         return saved.toResponse(groupBuy, quantityAdjusted)
     }
 
@@ -113,13 +129,14 @@ class TogetherBuyParticipationCommandService(
     fun cancel(groupBuyId: Long, userId: Long) {
         val groupBuy = findAvailableRoom(groupBuyId)
         val participation = participationRepository.findByUserIdAndGroupBuyId(userId, groupBuyId)
-            ?: throw CustomException(ErrorCode.PARTICIPATION_NOT_FOUND)
+            ?: return
 
         if (groupBuy.organizer?.id == userId) {
             throw CustomException(ErrorCode.PARTICIPATION_CANCEL_NOT_ALLOWED)
         }
 
         groupBuy.adjustCurrentQuantityBy(-participation.quantity)
+        roomTransitionAuditService.participationCancelled(groupBuy, participation, requestId(), clock.kstNow())
         participationRepository.delete(participation)
     }
 
@@ -156,4 +173,6 @@ class TogetherBuyParticipationCommandService(
         confirmationStatus = confirmationStatus.toTogetherBuyConfirmationStatus(),
         quantityAdjusted = quantityAdjusted,
     )
+
+    private fun requestId(): String = MDC.get("traceId") ?: "server-${UUID.randomUUID()}"
 }
