@@ -23,10 +23,12 @@ class OrganizerRiskHoldServiceTest {
     private val accountRepository = mock(OrganizerSettlementAccountRepository::class.java)
     private val groupBuyRepository = mock(GroupBuyRepository::class.java)
     private val restrictionRepository = mock(UserTransactionRestrictionRepository::class.java)
+    private val commandService = mock(OrganizerRiskHoldCommandService::class.java)
     private val service = OrganizerRiskHoldService(
         accountRepository,
         groupBuyRepository,
         restrictionRepository,
+        commandService,
         OrganizerPolicyProperties(),
     )
 
@@ -40,10 +42,12 @@ class OrganizerRiskHoldServiceTest {
             service.validateRoomOpening(organizer, LocalDateTime.of(2026, 12, 8, 12, 0))
         }
 
-        val captor = ArgumentCaptor.forClass(UserTransactionRestriction::class.java)
-        verify(restrictionRepository).save(captor.capture())
+        verify(commandService).create(
+            organizer,
+            UserTransactionRestrictionReason.DUPLICATE_SETTLEMENT_ACCOUNT,
+            LocalDateTime.of(2026, 12, 8, 12, 0),
+        )
         assertThat(exception.errorCode).isEqualTo(ErrorCode.GROUPBUY_ROOM_OPENING_RESTRICTED)
-        assertThat(captor.value.reason).isEqualTo(UserTransactionRestrictionReason.DUPLICATE_SETTLEMENT_ACCOUNT)
     }
 
     private fun account(userId: Long) = OrganizerSettlementAccount(

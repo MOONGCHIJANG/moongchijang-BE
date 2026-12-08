@@ -4464,9 +4464,11 @@ components:
     Page:
       name: page
       in: query
+      description: 페이지 번호 (1부터 시작)
       schema:
         type: integer
-        default: 0
+        minimum: 1
+        default: 1
     Size:
       name: size
       in: query

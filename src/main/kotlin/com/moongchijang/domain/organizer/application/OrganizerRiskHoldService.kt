@@ -3,7 +3,6 @@ package com.moongchijang.domain.organizer.application
 import com.moongchijang.domain.groupbuy.domain.repository.GroupBuyRepository
 import com.moongchijang.domain.organizer.domain.repository.OrganizerSettlementAccountRepository
 import com.moongchijang.domain.user.domain.entity.User
-import com.moongchijang.domain.user.domain.entity.UserTransactionRestriction
 import com.moongchijang.domain.user.domain.entity.UserTransactionRestrictionReason
 import com.moongchijang.domain.user.domain.entity.UserTransactionRestrictionType
 import com.moongchijang.domain.user.domain.repository.UserTransactionRestrictionRepository
@@ -18,6 +17,7 @@ class OrganizerRiskHoldService(
     private val organizerSettlementAccountRepository: OrganizerSettlementAccountRepository,
     private val groupBuyRepository: GroupBuyRepository,
     private val userTransactionRestrictionRepository: UserTransactionRestrictionRepository,
+    private val organizerRiskHoldCommandService: OrganizerRiskHoldCommandService,
     private val organizerPolicyProperties: OrganizerPolicyProperties,
 ) {
     @Transactional
@@ -32,14 +32,7 @@ class OrganizerRiskHoldService(
         val riskReason = duplicateAccountReason(organizerId) ?: rapidCreationReason(organizerId, now)
         if (riskReason == null) return
 
-        userTransactionRestrictionRepository.save(
-            UserTransactionRestriction(
-                user = organizer,
-                restrictionType = UserTransactionRestrictionType.ROOM_OPENING,
-                reason = riskReason,
-                triggeredAt = now,
-            ),
-        )
+        organizerRiskHoldCommandService.create(organizer, riskReason, now)
         throw CustomException(ErrorCode.GROUPBUY_ROOM_OPENING_RESTRICTED)
     }
 

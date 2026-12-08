@@ -1,6 +1,7 @@
 package com.moongchijang.domain.participation.application
 
 import com.moongchijang.domain.groupbuy.domain.repository.SettlementTransferRepository
+import com.moongchijang.domain.groupbuy.domain.entity.SettlementTransferStatus
 import com.moongchijang.domain.participation.domain.entity.UnpaidHistory
 import com.moongchijang.domain.participation.domain.repository.UnpaidHistoryRepository
 import com.moongchijang.domain.user.domain.entity.UserTransactionRestriction
@@ -26,10 +27,15 @@ class UnpaidRestrictionService(
     fun recordUnpaid(settlementTransferId: Long, occurredAt: LocalDateTime) {
         val transfer = settlementTransferRepository.findByIdForUpdate(settlementTransferId)
             ?: throw CustomException(ErrorCode.SETTLEMENT_TRANSFER_NOT_FOUND)
+        val userId = transfer.participation.user.id ?: throw CustomException(ErrorCode.USER_NOT_FOUND)
+        val user = userRepository.findWithLockByIdAndDeletedAtIsNull(userId)
+            ?: throw CustomException(ErrorCode.USER_NOT_FOUND)
         if (unpaidHistoryRepository.existsBySettlementTransfer_Id(settlementTransferId)) return
+        if (transfer.status !in setOf(SettlementTransferStatus.PENDING, SettlementTransferStatus.SUBMITTED)) {
+            throw CustomException(ErrorCode.SETTLEMENT_TRANSFER_UNPAID_NOT_ALLOWED)
+        }
 
         transfer.markUnpaid(occurredAt)
-        val user = transfer.participation.user
         unpaidHistoryRepository.save(
             UnpaidHistory(
                 user = user,
@@ -38,11 +44,11 @@ class UnpaidRestrictionService(
                 occurredAt = occurredAt,
             ),
         )
-        if (unpaidHistoryRepository.countByUser_Id(user.id ?: throw CustomException(ErrorCode.USER_NOT_FOUND)) < UNPAID_RESTRICTION_THRESHOLD) {
+        if (unpaidHistoryRepository.countByUser_Id(userId) < UNPAID_RESTRICTION_THRESHOLD) {
             return
         }
         if (userTransactionRestrictionRepository.existsByUser_IdAndRestrictionTypeAndStatus(
-                userId = requireNotNull(user.id),
+                userId = userId,
                 restrictionType = UserTransactionRestrictionType.PARTICIPATION,
             )
         ) return
@@ -59,14 +65,17 @@ class UnpaidRestrictionService(
 
     @Transactional(readOnly = true)
     fun validateParticipationAllowed(userId: Long) {
-        if (userTransactionRestrictionRepository.existsByUser_IdAndRestrictionTypeAndStatus(
-                userId = userId,
-                restrictionType = UserTransactionRestrictionType.PARTICIPATION,
-            )
-        ) {
+        if (isParticipationRestricted(userId)) {
             throw CustomException(ErrorCode.GROUPBUY_PARTICIPATION_RESTRICTED)
         }
     }
+
+    @Transactional(readOnly = true)
+    fun isParticipationRestricted(userId: Long): Boolean =
+        userTransactionRestrictionRepository.existsByUser_IdAndRestrictionTypeAndStatus(
+            userId = userId,
+            restrictionType = UserTransactionRestrictionType.PARTICIPATION,
+        )
 
     @Transactional
     fun releaseTransactionRestriction(

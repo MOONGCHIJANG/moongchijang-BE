@@ -20,7 +20,7 @@ class OrganizerTransactionHistoryQueryService(
             unfulfilledCount = organizerTransactionHistoryRepository.countByOrganizer_IdAndOutcome(organizerId, OrganizerTransactionOutcome.UNFULFILLED),
         )
         return OrganizerTransactionHistoryPageResponse.from(
-            organizerTransactionHistoryRepository.findByOrganizer_IdOrderByOccurredAtDesc(organizerId, pageable),
+            organizerTransactionHistoryRepository.findByOrganizer_IdOrderByOccurredAtDescIdDesc(organizerId, pageable),
             summary,
         )
     }

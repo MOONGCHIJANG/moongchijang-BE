@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import com.moongchijang.global.time.kstNow
+import com.moongchijang.global.time.TimePolicy
 import java.time.Clock
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -102,7 +103,7 @@ class GroupBuyStatusTransitionService(
                     organizerTransactionHistoryCommandService.record(
                         groupBuy,
                         OrganizerTransactionOutcome.UNFULFILLED,
-                        now,
+                        now.toStorageTime(),
                     )
                     closeParticipationsAfterRecruitmentDeadline(groupBuy.id, now)
                     val participantUserIds = participationRepository.findDistinctUserIdsByGroupBuyId(groupBuy.id)
@@ -121,7 +122,7 @@ class GroupBuyStatusTransitionService(
                     organizerTransactionHistoryCommandService.record(
                         groupBuy,
                         OrganizerTransactionOutcome.COMPLETED,
-                        now,
+                        now.toStorageTime(),
                     )
                     achievedToCompleted++
                 }
@@ -140,6 +141,11 @@ class GroupBuyStatusTransitionService(
         TransactionTemplate(transactionManager).apply {
             propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW
         }
+
+    private fun LocalDateTime.toStorageTime(): LocalDateTime =
+        atZone(TimePolicy.BUSINESS_ZONE_ID)
+            .withZoneSameInstant(TimePolicy.STORAGE_ZONE_ID)
+            .toLocalDateTime()
 
     private fun publishApplyGroupBuyFailedEvent(groupBuyId: Long, participantUserIds: List<Long>, occurredAt: LocalDateTime) {
         if (participantUserIds.isEmpty()) return
