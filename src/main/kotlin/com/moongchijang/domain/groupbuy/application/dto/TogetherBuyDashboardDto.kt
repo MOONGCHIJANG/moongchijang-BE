@@ -12,6 +12,7 @@ data class TogetherBuyDashboardResponse(
     val remainingQuantity: Int,
     val minimumQuantityMet: Boolean,
     val confirmationRequested: Boolean,
+    val pickupScheduleChangeRequired: Boolean,
     val confirmationDeadline: LocalDateTime?,
     val paymentDeadline: LocalDateTime?,
 )
@@ -27,6 +28,7 @@ fun GroupBuy.toTogetherBuyDashboardResponse(): TogetherBuyDashboardResponse {
         remainingQuantity = maxQuantity - currentQuantity,
         minimumQuantityMet = currentQuantity >= minimumQuantity,
         confirmationRequested = isParticipantConfirmationRequested(),
+        pickupScheduleChangeRequired = storeClosedPickupChange,
         confirmationDeadline = confirmationDeadline,
         paymentDeadline = paymentDeadline,
     )

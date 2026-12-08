@@ -21,7 +21,10 @@ class TogetherBuyWaitingQueryServiceTest {
     private val service = TogetherBuyWaitingQueryService(groupBuyRepository, participationRepository)
 
     @Test fun `참여자는 자신의 대기 화면을 조회한다`() {
-        val room = GroupBuyFixture.createGroupBuy(10L, GroupBuyStatus.IN_PROGRESS).apply { minQuantity = 5 }
+        val room = GroupBuyFixture.createGroupBuy(10L, GroupBuyStatus.IN_PROGRESS).apply {
+            minQuantity = 5
+            storeClosedPickupChange = true
+        }
         val participation = Participation(UserFixture.createKakaoUser(id = 2L), room, quantity = 2, productAmount = 12000, feeAmount = 0, totalAmount = 12000)
         `when`(groupBuyRepository.findWithStoreById(10L)).thenReturn(Optional.of(room))
         `when`(participationRepository.findByUserIdAndGroupBuyId(2L, 10L)).thenReturn(participation)
@@ -29,6 +32,7 @@ class TogetherBuyWaitingQueryServiceTest {
         assertThat(response.quantity).isEqualTo(2)
         assertThat(response.amount).isEqualTo(12000)
         assertThat(response.totalQuantity).isEqualTo(room.currentQuantity)
+        assertThat(response.pickupScheduleChangeRequired).isTrue()
     }
 
     @Test fun `비참여자는 대기 화면을 조회할 수 없다`() {

@@ -35,7 +35,7 @@ class TogetherBuyPickupScheduleCommandServiceTest {
 
     @Test
     fun `총대가 선택 가능한 픽업 일시로 변경하면 결제 마감도 갱신된다`() {
-        val room = room()
+        val room = room().apply { storeClosedPickupChange = true }
         val newDate = LocalDate.of(2026, 12, 5)
         val paymentDeadline = LocalDateTime.of(2026, 12, 3, 23, 59)
         `when`(groupBuyRepository.findWithLockById(room.id)).thenReturn(Optional.of(room))
@@ -49,6 +49,7 @@ class TogetherBuyPickupScheduleCommandServiceTest {
         assertThat(response.paymentDeadline).isEqualTo(paymentDeadline)
         assertThat(room.deadline).isEqualTo(paymentDeadline)
         assertThat(room.paymentDeadline).isEqualTo(paymentDeadline)
+        assertThat(room.storeClosedPickupChange).isFalse()
     }
 
     @Test

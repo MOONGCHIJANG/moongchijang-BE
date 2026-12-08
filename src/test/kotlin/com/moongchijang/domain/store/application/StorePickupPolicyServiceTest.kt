@@ -1,5 +1,7 @@
 package com.moongchijang.domain.store.application
 
+import com.moongchijang.domain.groupbuy.domain.entity.GroupBuyStatus
+import com.moongchijang.domain.groupbuy.domain.repository.GroupBuyRepository
 import com.moongchijang.domain.store.application.dto.StoreBusinessHourRequest
 import com.moongchijang.domain.store.application.dto.StoreHolidayRequest
 import com.moongchijang.domain.store.application.dto.StorePickupDateUnavailableReason
@@ -21,6 +23,7 @@ import com.moongchijang.domain.store.domain.repository.StoreStaffRepository
 import com.moongchijang.domain.user.domain.entity.UserRole
 import com.moongchijang.global.exception.CustomException
 import com.moongchijang.global.exception.ErrorCode
+import com.moongchijang.support.GroupBuyFixture
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -40,6 +43,7 @@ class StorePickupPolicyServiceTest {
     private val storeHolidayRepository: StoreHolidayRepository = Mockito.mock(StoreHolidayRepository::class.java)
     private val storePickupTimeSlotRepository: StorePickupTimeSlotRepository = Mockito.mock(StorePickupTimeSlotRepository::class.java)
     private val storeStaffRepository: StoreStaffRepository = Mockito.mock(StoreStaffRepository::class.java)
+    private val groupBuyRepository: GroupBuyRepository = Mockito.mock(GroupBuyRepository::class.java)
     private val clock: Clock = Clock.fixed(Instant.parse("2026-06-01T01:00:00Z"), ZoneOffset.UTC)
     private val service = StorePickupPolicyService(
         storeRepository,
@@ -47,6 +51,7 @@ class StorePickupPolicyServiceTest {
         storeHolidayRepository,
         storePickupTimeSlotRepository,
         storeStaffRepository,
+        groupBuyRepository,
         clock,
     )
 
@@ -155,6 +160,49 @@ class StorePickupPolicyServiceTest {
         }
 
         assertThat(exception.errorCode).isEqualTo(ErrorCode.INVALID_INPUT)
+    }
+
+    @Test
+    fun `pickup policy holiday marks active rooms on the affected pickup date for schedule change`() {
+        val store = store()
+        val room = GroupBuyFixture.createGroupBuy(
+            id = 20L,
+            status = GroupBuyStatus.IN_PROGRESS,
+            deadline = LocalDateTime.of(2026, 6, 5, 10, 0),
+        ).apply {
+            this.store = store
+            pickupDate = LocalDate.of(2026, 6, 10)
+            pickupTimeStart = LocalTime.of(9, 0)
+            pickupTimeEnd = LocalTime.of(10, 0)
+        }
+        Mockito.`when`(storeRepository.findById(store.id)).thenReturn(Optional.of(store))
+        Mockito.`when`(storeStaffRepository.existsByUserIdAndStoreId(1L, store.id)).thenReturn(true)
+        Mockito.`when`(groupBuyRepository.findByStoreIdInAndStatusInOrderByDeadlineAsc(
+            listOf(store.id),
+            listOf(GroupBuyStatus.IN_PROGRESS),
+        )).thenReturn(listOf(room))
+        Mockito.`when`(storeBusinessHourRepository.findAllByStoreIdOrderByDayOfWeekAsc(store.id)).thenReturn(emptyList())
+        Mockito.`when`(storeHolidayRepository.findAllByStoreIdAndActiveTrue(store.id)).thenReturn(emptyList())
+        Mockito.`when`(storePickupTimeSlotRepository.findAllByStoreIdOrderByDayOfWeekAscStartTimeAsc(store.id))
+            .thenReturn(emptyList())
+
+        service.updatePolicy(
+            store.id,
+            1L,
+            UserRole.SELLER,
+            validUpdateRequest().copy(
+                timeSlots = listOf(
+                    StorePickupTimeSlotRequest(
+                        dayOfWeek = 3,
+                        startTime = LocalTime.of(9, 0),
+                        endTime = LocalTime.of(10, 0),
+                        active = true,
+                    ),
+                ),
+            ),
+        )
+
+        assertThat(room.storeClosedPickupChange).isTrue()
     }
 
     private fun validUpdateRequest(

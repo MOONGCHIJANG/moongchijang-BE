@@ -30,6 +30,7 @@ class TogetherBuyDashboardQueryServiceTest {
             maxQuantity = 10
             currentQuantity = 6
             confirmationDeadline = LocalDateTime.of(2026, 12, 2, 12, 0)
+            storeClosedPickupChange = true
         }
         `when`(groupBuyRepository.findWithStoreById(room.id)).thenReturn(Optional.of(room))
         `when`(participationRepository.existsByUserIdAndGroupBuyId(2L, room.id)).thenReturn(true)
@@ -40,6 +41,7 @@ class TogetherBuyDashboardQueryServiceTest {
         assertThat(response.remainingQuantity).isEqualTo(4)
         assertThat(response.minimumQuantityMet).isTrue()
         assertThat(response.confirmationRequested).isTrue()
+        assertThat(response.pickupScheduleChangeRequired).isTrue()
         assertThat(response.confirmationDeadline).isEqualTo(room.confirmationDeadline)
     }
 

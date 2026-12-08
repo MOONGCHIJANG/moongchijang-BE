@@ -179,6 +179,11 @@ class GroupBuy(
         this.pickupTimeEnd = pickupTimeEnd
         this.deadline = paymentDeadline
         this.paymentDeadline = paymentDeadline
+        this.storeClosedPickupChange = false
+    }
+
+    fun syncStoreClosedPickupChange(required: Boolean) {
+        storeClosedPickupChange = required
     }
 
     fun isParticipantConfirmationRequested(): Boolean = confirmationDeadline != null

@@ -1,5 +1,8 @@
 package com.moongchijang.domain.store.application
 
+import com.moongchijang.domain.groupbuy.domain.entity.GroupBuy
+import com.moongchijang.domain.groupbuy.domain.entity.GroupBuyStatus
+import com.moongchijang.domain.groupbuy.domain.repository.GroupBuyRepository
 import com.moongchijang.domain.store.application.dto.StoreBusinessHourRequest
 import com.moongchijang.domain.store.application.dto.StoreBusinessHourResponse
 import com.moongchijang.domain.store.application.dto.StoreHolidayResponse
@@ -27,6 +30,7 @@ import com.moongchijang.domain.store.domain.repository.StoreStaffRepository
 import com.moongchijang.domain.user.domain.entity.UserRole
 import com.moongchijang.global.exception.CustomException
 import com.moongchijang.global.exception.ErrorCode
+import com.moongchijang.global.time.kstNow
 import com.moongchijang.global.time.kstToday
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -44,6 +48,7 @@ class StorePickupPolicyService(
     private val storeHolidayRepository: StoreHolidayRepository,
     private val storePickupTimeSlotRepository: StorePickupTimeSlotRepository,
     private val storeStaffRepository: StoreStaffRepository,
+    private val groupBuyRepository: GroupBuyRepository,
     private val clock: Clock,
 ) {
 
@@ -160,7 +165,56 @@ class StorePickupPolicyService(
             },
         )
 
+        syncAffectedGroupBuys(store, request)
+
         return buildPolicy(store)
+    }
+
+    private fun syncAffectedGroupBuys(
+        store: Store,
+        request: StorePickupPolicyUpdateRequest,
+    ) {
+        val now = clock.kstNow()
+        val temporaryHolidayDates = (
+            request.holidays.map { it.date } +
+                storeHolidayRepository.findAllByStoreIdAndActiveTrue(store.id)
+                    .filter { it.holidayType == StoreHolidayType.TEMPORARY }
+                    .mapNotNull { it.holidayDate }
+            ).toSet()
+        groupBuyRepository.findByStoreIdInAndStatusInOrderByDeadlineAsc(
+            listOf(store.id),
+            listOf(GroupBuyStatus.IN_PROGRESS),
+        )
+            .filter { groupBuy ->
+                groupBuy.deadline.isAfter(now) && !groupBuy.isParticipantConfirmationRequested()
+            }
+            .forEach { groupBuy ->
+                groupBuy.syncStoreClosedPickupChange(
+                    requiresPickupScheduleChange(groupBuy, request, temporaryHolidayDates),
+                )
+            }
+    }
+
+    private fun requiresPickupScheduleChange(
+        groupBuy: GroupBuy,
+        request: StorePickupPolicyUpdateRequest,
+        temporaryHolidayDates: Set<LocalDate>,
+    ): Boolean {
+        if (groupBuy.pickupDate in temporaryHolidayDates) {
+            return true
+        }
+
+        val pickupDayOfWeek = groupBuy.pickupDate.dayOfWeek.value
+        if (request.businessHours.any { it.dayOfWeek == pickupDayOfWeek && it.isClosed }) {
+            return true
+        }
+
+        return request.timeSlots.none { slot ->
+            slot.dayOfWeek == pickupDayOfWeek &&
+                slot.startTime == groupBuy.pickupTimeStart &&
+                slot.endTime == groupBuy.pickupTimeEnd &&
+                slot.active
+        }
     }
 
     private fun buildDateAvailability(

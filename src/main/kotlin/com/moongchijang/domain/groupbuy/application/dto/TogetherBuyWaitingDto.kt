@@ -18,6 +18,7 @@ data class TogetherBuyWaitingResponse(
     val totalQuantity: Int,
     val minQuantity: Int,
     val maxQuantity: Int,
+    val pickupScheduleChangeRequired: Boolean,
     val paymentDeadline: LocalDateTime?,
 ) {
     companion object {
@@ -25,7 +26,7 @@ data class TogetherBuyWaitingResponse(
             groupBuy.id, participation.quantity, participation.totalAmount,
             groupBuy.pickupDate, groupBuy.pickupTimeStart, groupBuy.pickupTimeEnd,
             groupBuy.status, groupBuy.currentQuantity, groupBuy.minQuantity ?: groupBuy.targetQuantity,
-            groupBuy.maxQuantity, groupBuy.paymentDeadline,
+            groupBuy.maxQuantity, groupBuy.storeClosedPickupChange, groupBuy.paymentDeadline,
         )
     }
 }
