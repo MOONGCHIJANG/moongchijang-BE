@@ -56,6 +56,7 @@ class TogetherBuyRoomCommandService(
             }
         }
         val organizerForRiskCheck = userRepository.findByIdAndDeletedAtIsNull(userId)
+            ?: userRepository.findWithLockByIdAndDeletedAtIsNull(userId)
             ?: throw CustomException(ErrorCode.USER_NOT_FOUND)
         organizerRiskHoldService.validateRoomOpening(organizerForRiskCheck, clock.utcNow())
         val organizer = userRepository.findWithLockByIdAndDeletedAtIsNull(userId)
