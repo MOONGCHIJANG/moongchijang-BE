@@ -18,6 +18,9 @@ import java.util.Optional
 
 interface GroupBuyRepository : JpaRepository<GroupBuy, Long>, GroupBuyRepositoryCustom {
 
+    @EntityGraph(attributePaths = ["store", "product", "organizer"])
+    fun findByOrganizer_IdAndCreationIdempotencyKey(organizerId: Long, creationIdempotencyKey: String): GroupBuy?
+
     fun existsByOrganizerId(userId: Long): Boolean
 
     fun countByOrganizer_IdAndStatusIn(userId: Long, statuses: Collection<GroupBuyStatus>): Int

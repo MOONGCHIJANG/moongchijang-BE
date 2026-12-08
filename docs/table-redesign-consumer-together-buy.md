@@ -81,7 +81,7 @@
 
 ### 감사 이력
 
-결제에는 기존 `PaymentAuditLog`를 유지·확장한다. 그 밖의 방·정산·QR·환불에는 append-only 감사 원장을 둔다. 원장은 `subject_type`, `subject_id`, `group_buy_id`, `event_type`, `before_status`, `after_status`, `actor_user_id`, `actor_role`, `reason_code`, `request_id`, `occurred_at`을 필수로 보관한다. 민감 원문과 PG raw payload는 저장하지 않는다. 현재의 `PaymentAuditLog.rawPayload`는 새 기록 전에 민감 필드를 제거하고, 기존 원문은 열람 권한·보관 기간·파기 배치를 별도 마이그레이션으로 처리한다.
+결제에는 기존 `PaymentAuditLog`를 유지·확장한다. 그 밖의 방·정산·QR·환불에는 append-only 감사 원장을 둔다. 원장은 `subject_type`, `subject_id`, `group_buy_id`, `event_type`, `before_status`, `after_status`, `before_quantity`, `after_quantity`, `before_amount`, `after_amount`, `actor_user_id`, `actor_role`, `reason_code`, `request_id`, `occurred_at`을 필수로 보관한다. 민감 원문과 PG raw payload는 저장하지 않는다. 현재의 `PaymentAuditLog.rawPayload`는 새 기록 전에 민감 필드를 제거하고, 기존 원문은 열람 권한·보관 기간·파기 배치를 별도 마이그레이션으로 처리한다.
 
 ## 5. 동시성·멱등성·대사
 

@@ -33,6 +33,7 @@ import org.mockito.ArgumentCaptor
 import org.mockito.Mockito.any
 import org.mockito.ArgumentMatchers.anyLong
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import java.time.Clock
@@ -50,6 +51,7 @@ class TogetherBuyRoomCommandServiceTest {
     private val organizerRegistrationService: OrganizerRegistrationService = mock(OrganizerRegistrationService::class.java)
     private val organizerOpeningPolicyService: OrganizerOpeningPolicyService = mock(OrganizerOpeningPolicyService::class.java)
     private val pickupPolicyService: StorePickupPolicyService = mock(StorePickupPolicyService::class.java)
+    private val roomTransitionAuditService: RoomTransitionAuditService = mock(RoomTransitionAuditService::class.java)
     private val clock = Clock.fixed(Instant.parse("2026-06-01T01:00:00Z"), ZoneOffset.UTC)
     private val service = TogetherBuyRoomCommandService(
         groupBuyRepository = groupBuyRepository,
@@ -59,6 +61,7 @@ class TogetherBuyRoomCommandServiceTest {
         organizerRegistrationService = organizerRegistrationService,
         organizerOpeningPolicyService = organizerOpeningPolicyService,
         storePickupPolicyService = pickupPolicyService,
+        roomTransitionAuditService = roomTransitionAuditService,
         clock = clock,
     )
 
@@ -96,6 +99,43 @@ class TogetherBuyRoomCommandServiceTest {
         assertThat(participationCaptor.value.user).isSameAs(organizer)
         assertThat(participationCaptor.value.quantity).isEqualTo(2)
         assertThat(participationCaptor.value.totalAmount).isEqualTo(12_000)
+    }
+
+    @Test
+    fun `같은 멱등 키로 방 생성을 재시도하면 기존 방만 반환한다`() {
+        val product = product()
+        val organizer = UserFixture.createKakaoUser(id = 1L)
+        var createdRoom: GroupBuy? = null
+        `when`(userRepository.findWithLockByIdAndDeletedAtIsNull(organizer.id!!)).thenReturn(organizer)
+        `when`(productRepository.findWithStoreById(product.id)).thenReturn(product)
+        `when`(pickupPolicyService.getAvailability(product.store.id, PICKUP_DATE, PICKUP_DATE)).thenReturn(availability())
+        `when`(groupBuyRepository.findByOrganizer_IdAndCreationIdempotencyKey(organizer.id!!, "create-42"))
+            .thenAnswer { createdRoom }
+        `when`(groupBuyRepository.save(any(GroupBuy::class.java))).thenAnswer { invocation ->
+            (invocation.arguments[0] as GroupBuy).apply {
+                id = 55L
+                createdRoom = this
+            }
+        }
+
+        val first = service.create(organizer.id!!, request(), "create-42")
+        val retried = service.create(organizer.id!!, request(), "create-42")
+
+        assertThat(retried.groupBuyId).isEqualTo(first.groupBuyId)
+        verify(groupBuyRepository, times(1)).save(any(GroupBuy::class.java))
+        verify(participationRepository, times(1)).save(any(Participation::class.java))
+    }
+
+    @Test
+    fun `멱등 키가 최대 길이를 넘으면 방을 만들 수 없다`() {
+        val organizer = UserFixture.createKakaoUser(id = 1L)
+        `when`(userRepository.findWithLockByIdAndDeletedAtIsNull(organizer.id!!)).thenReturn(organizer)
+
+        val exception = assertThrows<CustomException> {
+            service.create(organizer.id!!, request(), "a".repeat(101))
+        }
+
+        assertThat(exception.errorCode).isEqualTo(ErrorCode.INVALID_INPUT)
     }
 
     @Test

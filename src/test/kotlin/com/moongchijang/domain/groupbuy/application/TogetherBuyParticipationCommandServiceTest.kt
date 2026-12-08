@@ -25,6 +25,7 @@ import org.mockito.ArgumentMatchers.anyLong
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
 import java.time.Clock
 import java.time.Instant
@@ -38,6 +39,7 @@ class TogetherBuyParticipationCommandServiceTest {
     private val userRepository: UserRepository = mock(UserRepository::class.java)
     private val organizerOpeningPolicyService: OrganizerOpeningPolicyService = mock(OrganizerOpeningPolicyService::class.java)
     private val paymentOrderRepository: PaymentOrderRepository = mock(PaymentOrderRepository::class.java)
+    private val roomTransitionAuditService: RoomTransitionAuditService = mock(RoomTransitionAuditService::class.java)
     private val clock = Clock.fixed(Instant.parse("2026-06-01T01:00:00Z"), ZoneOffset.UTC)
     private val service = TogetherBuyParticipationCommandService(
         groupBuyRepository = groupBuyRepository,
@@ -45,6 +47,7 @@ class TogetherBuyParticipationCommandServiceTest {
         userRepository = userRepository,
         organizerOpeningPolicyService = organizerOpeningPolicyService,
         paymentOrderRepository = paymentOrderRepository,
+        roomTransitionAuditService = roomTransitionAuditService,
         clock = clock,
     )
 
@@ -97,6 +100,23 @@ class TogetherBuyParticipationCommandServiceTest {
     }
 
     @Test
+    fun `같은 수량 재시도는 참여와 감사 이력을 다시 저장하지 않는다`() {
+        val user = UserFixture.createKakaoUser(id = 2L)
+        val room = room(currentQuantity = 6)
+        val participation = participation(room, user, quantity = 4)
+        `when`(groupBuyRepository.findWithLockById(room.id)).thenReturn(Optional.of(room))
+        `when`(userRepository.findByIdAndDeletedAtIsNull(user.id!!)).thenReturn(user)
+        `when`(participationRepository.findByUserIdAndGroupBuyId(user.id!!, room.id)).thenReturn(participation)
+
+        val response = service.upsert(room.id, user.id!!, TogetherBuyParticipationUpsertRequest(quantity = 4))
+
+        assertThat(response.quantity).isEqualTo(4)
+        assertThat(room.currentQuantity).isEqualTo(6)
+        verify(participationRepository, never()).save(any(Participation::class.java))
+        verifyNoInteractions(roomTransitionAuditService)
+    }
+
+    @Test
     fun `참여 취소는 참여를 삭제하고 방 합계에서 해당 수량을 뺀다`() {
         val user = UserFixture.createKakaoUser(id = 2L)
         val room = room(currentQuantity = 6)
@@ -108,6 +128,20 @@ class TogetherBuyParticipationCommandServiceTest {
 
         assertThat(room.currentQuantity).isEqualTo(4)
         verify(participationRepository).delete(participation)
+    }
+
+    @Test
+    fun `이미 취소된 참여자의 취소 재시도는 수량과 감사 이력을 바꾸지 않는다`() {
+        val user = UserFixture.createKakaoUser(id = 2L)
+        val room = room(currentQuantity = 4)
+        `when`(groupBuyRepository.findWithLockById(room.id)).thenReturn(Optional.of(room))
+        `when`(participationRepository.findByUserIdAndGroupBuyId(user.id!!, room.id)).thenReturn(null)
+
+        service.cancel(room.id, user.id!!)
+
+        assertThat(room.currentQuantity).isEqualTo(4)
+        verify(participationRepository, never()).delete(any(Participation::class.java))
+        verifyNoInteractions(roomTransitionAuditService)
     }
 
     @Test

@@ -60,6 +60,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
@@ -122,9 +123,10 @@ class GroupBuyController(
     @Operation(summary = "함께 사기 방 생성")
     fun createTogetherBuyRoom(
         @AuthenticationPrincipal principal: CustomUserPrincipal,
+        @RequestHeader(name = "Idempotency-Key", required = false) idempotencyKey: String?,
         @Valid @RequestBody request: TogetherBuyRoomCreateRequest,
     ): ResponseEntity<ApiResponse<TogetherBuyRoomCreatedResponse>> {
-        val response = togetherBuyRoomCommandService.create(principal.id, request)
+        val response = togetherBuyRoomCommandService.create(principal.id, request, idempotencyKey)
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response))
     }
 

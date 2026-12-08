@@ -3,7 +3,7 @@
 // 설계 근거:
 //   - docs/table-redesign-consumer-together-buy.md
 //   - docs/table-change-decisions-eunseo.md (결정 1~7 반영)
-// 범위: 소비자 플로우에서 사용되는 테이블. V1~V77 적용 기준이며,
+// 범위: 소비자 플로우에서 사용되는 테이블. V1~V78 적용 기준이며,
 //       `[PLANNED]` 주석은 총대 단일 PG 결제/정산 세로 슬라이스에서
 //       Expand → Backfill → Switch → Contract로 추가할 목표 필드다.
 //
@@ -11,7 +11,7 @@
 
 Project moongchijang_consumer {
   database_type: 'MySQL'
-  Note: '소비자단 함께 사기(방) 모델. V1~V77 기준 + 금융 정합성 목표 모델.'
+  Note: '소비자단 함께 사기(방) 모델. V1~V78 기준 + 금융 정합성 목표 모델.'
 }
 
 Table users {
@@ -135,6 +135,7 @@ Table group_buys {
   pickup_location varchar(200) [not null]
   pickup_contact varchar(20)
   store_closed_pickup_change boolean [not null, default: false, note: 'V64 추가 — 임시휴무로 날짜 변경 요청 중']
+  creation_idempotency_key varchar(100) [note: 'V78 추가 — 같은 총대의 방 생성 재시도 키']
   share_count int [not null]
   achieved_at datetime
   created_at datetime [not null]
@@ -142,6 +143,7 @@ Table group_buys {
 
   indexes {
     organizer_user_id [name: 'idx_group_buys_organizer_user_id']
+    (organizer_user_id, creation_idempotency_key) [unique, name: 'uk_group_buys_organizer_creation_idempotency_key']
     (status, payment_deadline) [name: 'idx_group_buys_status_payment_deadline']
     locked_at [name: 'idx_group_buys_locked_at']
   }
@@ -341,6 +343,10 @@ Table room_transition_audit_logs {
   event_type varchar(60) [not null]
   before_status varchar(40)
   after_status varchar(40)
+  before_quantity int
+  after_quantity int
+  before_amount int
+  after_amount int
   actor_user_id bigint [ref: > users.id]
   actor_role varchar(30) [not null, note: 'ORGANIZER / PARTICIPANT / OWNER / ADMIN / SYSTEM / PG']
   reason_code varchar(60) [not null]
@@ -353,7 +359,7 @@ Table room_transition_audit_logs {
     (subject_type, subject_id, occurred_at) [name: 'idx_room_transition_audits_subject_occurred']
     (subject_type, subject_id, event_type, request_id) [unique, name: 'uk_room_transition_audits_event_request']
   }
-  Note: '[PLANNED] append-only 감사 원장. 계좌·예금주·PG raw payload 등 민감 원문은 저장 금지. 결제 이벤트는 기존 payment_audit_logs를 재사용·확장한다.'
+  Note: 'V78 신규 — append-only 감사 원장. 계좌·예금주·PG raw payload 등 민감 원문은 저장 금지. 결제 이벤트는 기존 payment_audit_logs를 재사용·확장한다.'
 }
 
 Table refund_requests {
