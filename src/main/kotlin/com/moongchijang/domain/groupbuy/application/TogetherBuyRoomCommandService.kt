@@ -8,6 +8,7 @@ import com.moongchijang.domain.groupbuy.domain.repository.GroupBuyRepository
 import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicy
 import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicyService
 import com.moongchijang.domain.organizer.application.OrganizerRegistrationService
+import com.moongchijang.domain.organizer.application.OrganizerRiskHoldService
 import com.moongchijang.domain.participation.domain.entity.Participation
 import com.moongchijang.domain.participation.domain.repository.ParticipationRepository
 import com.moongchijang.domain.product.domain.entity.Product
@@ -34,6 +35,7 @@ class TogetherBuyRoomCommandService(
     private val userRepository: UserRepository,
     private val organizerRegistrationService: OrganizerRegistrationService,
     private val organizerOpeningPolicyService: OrganizerOpeningPolicyService,
+    private val organizerRiskHoldService: OrganizerRiskHoldService,
     private val storePickupPolicyService: StorePickupPolicyService,
     private val roomTransitionAuditService: RoomTransitionAuditService,
     private val clock: Clock,
@@ -45,6 +47,7 @@ class TogetherBuyRoomCommandService(
         }
         val organizer = userRepository.findWithLockByIdAndDeletedAtIsNull(userId)
             ?: throw CustomException(ErrorCode.USER_NOT_FOUND)
+        organizerRiskHoldService.validateRoomOpening(organizer, clock.kstNow())
         val normalizedIdempotencyKey = idempotencyKey?.trim()?.takeIf { it.isNotEmpty() }
         if (normalizedIdempotencyKey != null && normalizedIdempotencyKey.length > 100) {
             throw CustomException(ErrorCode.INVALID_INPUT)

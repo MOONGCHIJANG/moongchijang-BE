@@ -69,7 +69,7 @@ class UnpaidRestrictionService(
     }
 
     @Transactional
-    fun releaseParticipationRestriction(
+    fun releaseTransactionRestriction(
         restrictionId: Long,
         adminUserId: Long,
         reason: String,
@@ -77,9 +77,7 @@ class UnpaidRestrictionService(
     ) {
         val restriction = userTransactionRestrictionRepository.findByIdForUpdate(restrictionId)
             ?: throw CustomException(ErrorCode.USER_TRANSACTION_RESTRICTION_NOT_FOUND)
-        if (restriction.restrictionType != UserTransactionRestrictionType.PARTICIPATION ||
-            restriction.status != UserTransactionRestrictionStatus.ACTIVE
-        ) {
+        if (restriction.status != UserTransactionRestrictionStatus.ACTIVE) {
             throw CustomException(ErrorCode.USER_TRANSACTION_RESTRICTION_NOT_ACTIVE)
         }
         val admin = userRepository.findByIdAndDeletedAtIsNull(adminUserId)

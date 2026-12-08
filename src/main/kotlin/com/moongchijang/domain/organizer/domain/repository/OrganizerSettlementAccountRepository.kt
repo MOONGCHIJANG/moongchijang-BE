@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 
 interface OrganizerSettlementAccountRepository : JpaRepository<OrganizerSettlementAccount, Long> {
+    fun existsByBankCodeAndAccountNumberHashAndUserIdNot(bankCode: String, accountNumberHash: String, userId: Long): Boolean
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("DELETE FROM OrganizerSettlementAccount account WHERE account.userId = :userId")
     fun deleteByUserId(@Param("userId") userId: Long): Long

@@ -52,7 +52,7 @@ class AdminTransactionRestrictionController(
         @PathVariable restrictionId: Long,
         @Valid @RequestBody request: AdminTransactionRestrictionReleaseRequest,
     ): ResponseEntity<ApiResponse<Nothing>> {
-        unpaidRestrictionService.releaseParticipationRestriction(
+        unpaidRestrictionService.releaseTransactionRestriction(
             restrictionId = restrictionId,
             adminUserId = principal.id,
             reason = request.reason.trim(),

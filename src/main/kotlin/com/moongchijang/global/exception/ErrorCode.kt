@@ -143,6 +143,7 @@ enum class ErrorCode(val code: Int, val message: String, val httpStatus: Int) {
     SETTLEMENT_TRANSFER_NOT_FOUND(404_320, "정산 이체 정보를 찾을 수 없어요.", 404),
     USER_TRANSACTION_RESTRICTION_NOT_FOUND(404_321, "거래 제한 정보를 찾을 수 없어요.", 404),
     USER_TRANSACTION_RESTRICTION_NOT_ACTIVE(409_322, "해제할 수 없는 거래 제한 상태예요.", 409),
+    GROUPBUY_ROOM_OPENING_RESTRICTED(403_323, "거래 위험 보류 상태에서는 방을 개설할 수 없어요.", 403),
 
     // Payment(350~399)
     PAYMENT_INVALID_QUANTITY(400_350, "참여 수량이 올바르지 않습니다.", 400),
