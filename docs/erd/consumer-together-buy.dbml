@@ -2,14 +2,16 @@
 // 생성일: 2026-11-01
 // 설계 근거:
 //   - docs/table-redesign-consumer-together-buy.md
-//   - docs/table-change-decisions-eunseo.md (결정 1/2/3 반영)
-// 범위: 소비자 플로우에서 사용되는 테이블. V1~V71 적용 후 상태.
+//   - docs/table-change-decisions-eunseo.md (결정 1~7 반영)
+// 범위: 소비자 플로우에서 사용되는 테이블. V1~V77 적용 기준이며,
+//       `[PLANNED]` 주석은 총대 단일 PG 결제/정산 세로 슬라이스에서
+//       Expand → Backfill → Switch → Contract로 추가할 목표 필드다.
 //
 // 사용법: dbdiagram.io 접속 → Import → 이 파일 붙여넣기.
 
 Project moongchijang_consumer {
   database_type: 'MySQL'
-  Note: '소비자단 함께 사기(방) 모델. V1~V71 적용 후 상태.'
+  Note: '소비자단 함께 사기(방) 모델. V1~V77 기준 + 금융 정합성 목표 모델.'
 }
 
 Table users {
@@ -34,6 +36,24 @@ Table stores {
   max_lead_days int [not null, default: 14, note: 'V64 추가 — 선택 가능 최대 일수']
   created_at datetime [not null]
   updated_at datetime [not null]
+}
+
+Table products {
+  id bigint [pk, increment]
+  store_id bigint [not null, ref: > stores.id]
+  category_code varchar(50) [not null]
+  name varchar(100) [not null]
+  description text [not null]
+  unit_price int [not null]
+  min_quantity int [not null]
+  max_quantity int [not null]
+  preparation_days int [not null]
+  storage_type varchar(30) [not null]
+  status varchar(30) [not null]
+  thumbnail_key varchar(500) [not null]
+  created_at datetime [not null]
+  updated_at datetime [not null]
+  Note: '상품 카탈로그. V72부터 group_buys.product_id가 선택적으로 참조한다.'
 }
 
 Table store_holidays {
@@ -89,6 +109,7 @@ Table store_submalls {
 Table group_buys {
   id bigint [pk, increment]
   store_id bigint [not null, ref: > stores.id]
+  product_id bigint [ref: > products.id, note: 'V72 추가 — 레거시 방은 NULL 허용']
   organizer_user_id bigint [note: 'V64 추가 — 총대', ref: > users.id]
   product_name varchar(100) [not null]
   product_description text [not null]
@@ -101,7 +122,7 @@ Table group_buys {
   per_user_limit int
   is_solo_room boolean [not null, default: false, note: 'V64 추가 — 혼자 사기']
   resale_prohibition_agreed boolean [not null, default: false, note: 'V64 추가']
-  status varchar(20) [not null]
+  status varchar(20) [not null, note: '현재 IN_PROGRESS/ACHIEVED/COMPLETED/FAILED/CLOSED. LOCKED/PAYMENT_PENDING/PAID/PICKUP_READY/REFUND_PENDING/REFUNDED는 [PLANNED] 확장 상태']
   recruitment_start_at datetime [not null]
   deadline datetime [not null, note: '모집 마감(=결제 마감과 동치)']
   payment_deadline datetime [note: 'V64 추가 — 자동 계산된 결제 마감']
@@ -124,7 +145,7 @@ Table group_buys {
     (status, payment_deadline) [name: 'idx_group_buys_status_payment_deadline']
     locked_at [name: 'idx_group_buys_locked_at']
   }
-  Note: '"함께 사기 방". 테이블명 유지(결정 1).'
+  Note: '"함께 사기 방". 테이블명 유지(결정 1). 상태 전이는 단일 명령 서비스만 수행한다.'
 }
 
 Table group_buy_invites {
@@ -191,6 +212,8 @@ Table payment_orders {
   user_id bigint [not null, ref: > users.id]
   group_buy_id bigint [not null, ref: > group_buys.id]
   store_submall_id bigint [note: 'V66 추가', ref: > store_submalls.id]
+  payment_mode varchar(30) [note: '[PLANNED] INDIVIDUAL_LEGACY / ORGANIZER_ROOM. group_buy_id와 함께 방당 총대 주문 하나를 유니크하게 강제']
+  idempotency_key varchar(100) [note: '[PLANNED] 총대 결제 주문 생성 요청의 멱등 키']
   quantity int [not null]
   product_amount int [not null]
   fee_amount int [not null, note: '후속 PR에서 재검토']
@@ -206,7 +229,11 @@ Table payment_orders {
   cancelled_at datetime
   created_at datetime [not null]
   updated_at datetime [not null]
-  Note: '총대 1인 PG 결제. 기존 agreed_* 4종은 후속 PR DROP 예정.'
+  indexes {
+    (group_buy_id, payment_mode) [unique, name: 'uk_payment_orders_group_buy_mode', note: '[PLANNED] ORGANIZER_ROOM 방당 한 건. NULL legacy mode는 MySQL에서 중복 허용']
+    idempotency_key [unique, name: 'uk_payment_orders_idempotency_key', note: '[PLANNED]']
+  }
+  Note: '현재는 개별 결제 호환 모델. [PLANNED] ORGANIZER_ROOM 모드에서 총대 1인 PG 결제와 provider 재조회 확정을 수행한다.'
 }
 
 Table payments {
@@ -231,6 +258,9 @@ Table room_settlements {
   account_number_encrypted varbinary(255) [not null]
   account_holder_name_enc varbinary(255) [not null]
   third_party_consent_at datetime [not null]
+  third_party_consent_version varchar(50) [note: '[PLANNED] 동의 약관 버전 스냅샷']
+  third_party_consented_by_user_id bigint [note: '[PLANNED] 동의 주체', ref: > users.id]
+  encryption_key_version varchar(30) [note: '[PLANNED] AES-GCM 키 회전 식별자']
   settlement_deadline datetime [not null, note: '픽업 24시간 전']
   status varchar(20) [not null, note: 'OPEN / CLOSED / MASKED']
   closed_at datetime
@@ -242,7 +272,7 @@ Table room_settlements {
     organizer_user_id [name: 'idx_room_settlements_organizer_user_id']
     (status, settlement_deadline) [name: 'idx_room_settlements_status_deadline']
   }
-  Note: 'V68 신규 — 방 정산 세션(계좌·마감·공개범위). 계좌는 애플리케이션 레벨 AES-GCM.'
+  Note: 'V68 신규 — 방 정산 세션(계좌·마감·공개범위). 계좌는 애플리케이션 레벨 AES-GCM이며, 확정 참여자만 마스킹 해제 조회할 수 있다.'
 }
 
 Table settlement_transfers {
@@ -251,7 +281,7 @@ Table settlement_transfers {
   participation_id bigint [not null, ref: > participation.id]
   expected_amount int [not null, note: '단가 × 수량 스냅샷']
   deposit_name varchar(50) [not null, note: '자동생성 "민지3000"']
-  status varchar(20) [not null, note: 'PENDING / SUBMITTED / CONFIRMED / UNPAID']
+  status varchar(20) [not null, note: 'PENDING / SUBMITTED(참여자 송금 신고) / CONFIRMED(총대 확인) / UNPAID']
   submitted_at datetime [note: '참여자 "송금했어요"']
   confirmed_at datetime [note: '총대 "확인"']
   unpaid_at datetime [note: '마감 경과 자동 처리']
@@ -262,7 +292,7 @@ Table settlement_transfers {
     (room_settlement_id, participation_id) [unique, name: 'uk_settlement_transfers_room_participation']
     (status, submitted_at) [name: 'idx_settlement_transfers_status_submitted_at']
   }
-  Note: 'V68 신규 — 참여자별 송금 상태(뭉치장은 미검증)'
+  Note: 'V68 신규 — 참여자별 송금 상태(뭉치장은 이체를 검증하지 않음). expected_amount는 participation.product_amount와 같은 트랜잭션에서 생성·변경된다.'
 }
 
 Table settlement_reminders {
@@ -301,6 +331,29 @@ Table participant_receipt_checks {
   received_at datetime [not null]
   created_at datetime [not null]
   Note: 'V69 신규 — "받았어요" 체크 → 방 완료 트리거'
+}
+
+Table room_transition_audit_logs {
+  id bigint [pk, increment]
+  group_buy_id bigint [not null, ref: > group_buys.id]
+  subject_type varchar(40) [not null, note: 'GROUP_BUY / PARTICIPATION / SETTLEMENT_TRANSFER / ROOM_PICKUP / REFUND']
+  subject_id bigint [not null]
+  event_type varchar(60) [not null]
+  before_status varchar(40)
+  after_status varchar(40)
+  actor_user_id bigint [ref: > users.id]
+  actor_role varchar(30) [not null, note: 'ORGANIZER / PARTICIPANT / OWNER / ADMIN / SYSTEM / PG']
+  reason_code varchar(60) [not null]
+  request_id varchar(100) [not null, note: '클라이언트 멱등 키, PG event ID 또는 scheduler run key']
+  occurred_at datetime [not null]
+  created_at datetime [not null]
+
+  indexes {
+    (group_buy_id, occurred_at) [name: 'idx_room_transition_audits_room_occurred']
+    (subject_type, subject_id, occurred_at) [name: 'idx_room_transition_audits_subject_occurred']
+    (subject_type, subject_id, event_type, request_id) [unique, name: 'uk_room_transition_audits_event_request']
+  }
+  Note: '[PLANNED] append-only 감사 원장. 계좌·예금주·PG raw payload 등 민감 원문은 저장 금지. 결제 이벤트는 기존 payment_audit_logs를 재사용·확장한다.'
 }
 
 Table refund_requests {
