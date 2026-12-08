@@ -9457,7 +9457,7 @@ components:
 
     TogetherBuyWaiting:
       type: object
-      required: [groupBuyId, quantity, amount, pickupDate, pickupTimeStart, pickupTimeEnd, status, totalQuantity, minQuantity, maxQuantity]
+      required: [groupBuyId, quantity, amount, pickupDate, pickupTimeStart, pickupTimeEnd, status, totalQuantity, minQuantity, maxQuantity, pickupScheduleChangeRequired]
       properties:
         groupBuyId: { type: integer, format: int64 }
         quantity: { type: integer }
@@ -9469,6 +9469,9 @@ components:
         totalQuantity: { type: integer }
         minQuantity: { type: integer }
         maxQuantity: { type: integer }
+        pickupScheduleChangeRequired:
+          type: boolean
+          description: 매장 정책 변경으로 기존 픽업 일정의 변경이 필요한지 여부
         paymentDeadline: { type: string, format: date-time, nullable: true }
 
     ApiResponseTogetherBuyWaiting:
@@ -9850,7 +9853,7 @@ components:
 
     TogetherBuyDashboard:
       type: object
-      required: [groupBuyId, organizerUserId, totalQuantity, minQuantity, maxQuantity, remainingQuantity, minimumQuantityMet, confirmationRequested]
+      required: [groupBuyId, organizerUserId, totalQuantity, minQuantity, maxQuantity, remainingQuantity, minimumQuantityMet, confirmationRequested, pickupScheduleChangeRequired]
       properties:
         groupBuyId: { type: integer, format: int64 }
         organizerUserId: { type: integer, format: int64 }
@@ -9860,6 +9863,9 @@ components:
         remainingQuantity: { type: integer, minimum: 0 }
         minimumQuantityMet: { type: boolean }
         confirmationRequested: { type: boolean }
+        pickupScheduleChangeRequired:
+          type: boolean
+          description: 매장 정책 변경으로 기존 픽업 일정의 변경이 필요한지 여부
         confirmationDeadline: { type: string, format: date-time, nullable: true }
         paymentDeadline: { type: string, format: date-time, nullable: true }
 
