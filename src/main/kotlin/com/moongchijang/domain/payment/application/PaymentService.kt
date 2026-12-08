@@ -7,6 +7,8 @@ import com.moongchijang.domain.groupbuy.infrastructure.lock.RedisLockUtil
 import com.moongchijang.domain.groupbuy.application.dto.GroupBuyProgressCalculator
 import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicyService
 import com.moongchijang.domain.organizer.application.OrganizerProfileCommandService
+import com.moongchijang.domain.organizer.application.OrganizerTransactionHistoryCommandService
+import com.moongchijang.domain.organizer.domain.entity.OrganizerTransactionOutcome
 import com.moongchijang.domain.favorite.domain.repository.FavoriteRepository
 import com.moongchijang.domain.notification.application.discord.AdminDiscordAlertService
 import com.moongchijang.domain.notification.application.NotificationEventPublisher
@@ -61,6 +63,7 @@ class PaymentService(
     private val participationRepository: ParticipationRepository,
     private val organizerOpeningPolicyService: OrganizerOpeningPolicyService,
     private val organizerProfileCommandService: OrganizerProfileCommandService,
+    private val organizerTransactionHistoryCommandService: OrganizerTransactionHistoryCommandService,
     private val favoriteRepository: FavoriteRepository,
     private val storeStaffRepository: StoreStaffRepository,
     private val paymentOrderRepository: PaymentOrderRepository,
@@ -593,6 +596,11 @@ class PaymentService(
         if (groupBuy.status == GroupBuyStatus.ACHIEVED && groupBuy.currentQuantity >= groupBuy.maxQuantity) {
             groupBuy.transitionToCompletedWhenMaxQuantityReached()
             groupBuy.organizer?.id?.let { organizerProfileCommandService.recordCompletedRoom(it, clock.utcNow()) }
+            organizerTransactionHistoryCommandService.record(
+                groupBuy,
+                OrganizerTransactionOutcome.COMPLETED,
+                clock.utcNow(),
+            )
         }
         val approvedAt = paymentResult.paidAt ?: clock.utcNow()
         val previousStatus = order.status

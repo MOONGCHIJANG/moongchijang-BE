@@ -8,6 +8,7 @@ import com.moongchijang.domain.groupbuy.infrastructure.lock.RedisLockUtil
 import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicyService
 import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicy
 import com.moongchijang.domain.organizer.application.OrganizerProfileCommandService
+import com.moongchijang.domain.organizer.application.OrganizerTransactionHistoryCommandService
 import com.moongchijang.domain.favorite.domain.repository.FavoriteRepository
 import com.moongchijang.domain.notification.application.discord.AdminDiscordAlertService
 import com.moongchijang.domain.notification.application.NotificationEventPublisher
@@ -92,6 +93,9 @@ class PaymentServiceTest {
     private lateinit var organizerProfileCommandService: OrganizerProfileCommandService
 
     @Mock
+    private lateinit var organizerTransactionHistoryCommandService: OrganizerTransactionHistoryCommandService
+
+    @Mock
     private lateinit var favoriteRepository: FavoriteRepository
 
     @Mock
@@ -151,6 +155,7 @@ class PaymentServiceTest {
             participationRepository = participationRepository,
             organizerOpeningPolicyService = organizerOpeningPolicyService,
             organizerProfileCommandService = organizerProfileCommandService,
+            organizerTransactionHistoryCommandService = organizerTransactionHistoryCommandService,
             favoriteRepository = favoriteRepository,
             storeStaffRepository = storeStaffRepository,
             paymentOrderRepository = paymentOrderRepository,

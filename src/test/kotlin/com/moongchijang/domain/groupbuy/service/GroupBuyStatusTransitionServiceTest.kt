@@ -4,6 +4,7 @@ import com.moongchijang.domain.groupbuy.application.GroupBuyStatusTransitionServ
 import com.moongchijang.domain.groupbuy.domain.entity.GroupBuyStatus
 import com.moongchijang.domain.groupbuy.domain.repository.GroupBuyRepository
 import com.moongchijang.domain.organizer.application.OrganizerProfileCommandService
+import com.moongchijang.domain.organizer.application.OrganizerTransactionHistoryCommandService
 import com.moongchijang.domain.notification.application.discord.AdminDiscordAlertService
 import com.moongchijang.domain.notification.application.NotificationEventPublisher
 import com.moongchijang.domain.participation.domain.entity.ParticipationStatus
@@ -57,6 +58,9 @@ class GroupBuyStatusTransitionServiceTest {
     @Mock
     private lateinit var organizerProfileCommandService: OrganizerProfileCommandService
 
+    @Mock
+    private lateinit var organizerTransactionHistoryCommandService: OrganizerTransactionHistoryCommandService
+
     private val clock: Clock = Clock.fixed(Instant.parse("2026-05-23T03:00:00Z"), ZoneOffset.UTC)
 
     private lateinit var service: GroupBuyStatusTransitionService
@@ -71,6 +75,7 @@ class GroupBuyStatusTransitionServiceTest {
             notificationEventPublisher,
             adminDiscordAlertService,
             organizerProfileCommandService,
+            organizerTransactionHistoryCommandService,
             transactionManager,
             clock,
             500
@@ -204,6 +209,7 @@ class GroupBuyStatusTransitionServiceTest {
             notificationEventPublisher,
             adminDiscordAlertService,
             organizerProfileCommandService,
+            organizerTransactionHistoryCommandService,
             transactionManager,
             clock,
             2
