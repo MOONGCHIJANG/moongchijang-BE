@@ -17,6 +17,7 @@ import com.moongchijang.domain.participation.domain.entity.ParticipationCancelRe
 import com.moongchijang.domain.participation.domain.entity.OwnerRefundReviewStatus
 import com.moongchijang.domain.participation.domain.entity.ParticipationStatus
 import com.moongchijang.domain.participation.domain.repository.ParticipationRepository
+import com.moongchijang.domain.participation.application.UnpaidRestrictionService
 import com.moongchijang.domain.payment.application.dto.CancelParticipationRequest
 import com.moongchijang.domain.payment.application.dto.CompletePortOnePaymentRequest
 import com.moongchijang.domain.payment.application.dto.CreatePaymentOrderRequest
@@ -87,6 +88,9 @@ class PaymentServiceTest {
     private lateinit var participationRepository: ParticipationRepository
 
     @Mock
+    private lateinit var unpaidRestrictionService: UnpaidRestrictionService
+
+    @Mock
     private lateinit var organizerOpeningPolicyService: OrganizerOpeningPolicyService
 
     @Mock
@@ -153,6 +157,7 @@ class PaymentServiceTest {
             groupBuyRepository = groupBuyRepository,
             userRepository = userRepository,
             participationRepository = participationRepository,
+            unpaidRestrictionService = unpaidRestrictionService,
             organizerOpeningPolicyService = organizerOpeningPolicyService,
             organizerProfileCommandService = organizerProfileCommandService,
             organizerTransactionHistoryCommandService = organizerTransactionHistoryCommandService,

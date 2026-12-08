@@ -9,6 +9,7 @@ import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicy
 import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicyService
 import com.moongchijang.domain.participation.domain.entity.Participation
 import com.moongchijang.domain.participation.domain.repository.ParticipationRepository
+import com.moongchijang.domain.participation.application.UnpaidRestrictionService
 import com.moongchijang.domain.payment.domain.repository.PaymentOrderRepository
 import com.moongchijang.domain.user.domain.repository.UserRepository
 import com.moongchijang.global.exception.CustomException
@@ -39,6 +40,7 @@ class TogetherBuyParticipationCommandServiceTest {
     private val userRepository: UserRepository = mock(UserRepository::class.java)
     private val organizerOpeningPolicyService: OrganizerOpeningPolicyService = mock(OrganizerOpeningPolicyService::class.java)
     private val paymentOrderRepository: PaymentOrderRepository = mock(PaymentOrderRepository::class.java)
+    private val unpaidRestrictionService: UnpaidRestrictionService = mock(UnpaidRestrictionService::class.java)
     private val roomTransitionAuditService: RoomTransitionAuditService = mock(RoomTransitionAuditService::class.java)
     private val clock = Clock.fixed(Instant.parse("2026-06-01T01:00:00Z"), ZoneOffset.UTC)
     private val service = TogetherBuyParticipationCommandService(
@@ -47,6 +49,7 @@ class TogetherBuyParticipationCommandServiceTest {
         userRepository = userRepository,
         organizerOpeningPolicyService = organizerOpeningPolicyService,
         paymentOrderRepository = paymentOrderRepository,
+        unpaidRestrictionService = unpaidRestrictionService,
         roomTransitionAuditService = roomTransitionAuditService,
         clock = clock,
     )

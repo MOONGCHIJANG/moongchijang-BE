@@ -17,6 +17,7 @@ import com.moongchijang.domain.participation.domain.entity.ParticipationCancelRe
 import com.moongchijang.domain.participation.domain.entity.OwnerRefundReviewStatus
 import com.moongchijang.domain.participation.domain.entity.ParticipationStatus
 import com.moongchijang.domain.participation.domain.repository.ParticipationRepository
+import com.moongchijang.domain.participation.application.UnpaidRestrictionService
 import com.moongchijang.domain.payment.application.dto.CancelParticipationRequest
 import com.moongchijang.domain.payment.application.dto.CancelParticipationResponse
 import com.moongchijang.domain.payment.application.dto.CheckoutInfoResponse
@@ -61,6 +62,7 @@ class PaymentService(
     private val groupBuyRepository: GroupBuyRepository,
     private val userRepository: UserRepository,
     private val participationRepository: ParticipationRepository,
+    private val unpaidRestrictionService: UnpaidRestrictionService,
     private val organizerOpeningPolicyService: OrganizerOpeningPolicyService,
     private val organizerProfileCommandService: OrganizerProfileCommandService,
     private val organizerTransactionHistoryCommandService: OrganizerTransactionHistoryCommandService,
@@ -120,6 +122,7 @@ class PaymentService(
 
             val user = userRepository.findByIdAndDeletedAtIsNull(userId)
                 ?: throw CustomException(ErrorCode.USER_NOT_FOUND)
+            unpaidRestrictionService.validateParticipationAllowed(userId)
             val groupBuy = groupBuyRepository.findWithLockById(groupBuyId)
                 .orElseThrow { CustomException(ErrorCode.GROUPBUY_NOT_FOUND) }
 
