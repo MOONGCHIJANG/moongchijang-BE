@@ -28,6 +28,9 @@ class OrganizerSettlementAccount(
     @Column(name = "account_number_encrypted", nullable = false, length = 512)
     var accountNumberEncrypted: String,
 
+    @Column(name = "account_number_hash", length = 64)
+    var accountNumberHash: String? = null,
+
     @Column(name = "account_holder_name_encrypted", nullable = false, length = 512)
     var accountHolderNameEncrypted: String,
 

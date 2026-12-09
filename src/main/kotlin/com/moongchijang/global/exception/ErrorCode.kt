@@ -139,6 +139,12 @@ enum class ErrorCode(val code: Int, val message: String, val httpStatus: Int) {
     GROUPBUY_ORGANIZER_ACTIVE_ROOM_LIMIT_EXCEEDED(409_316, "동시 진행 방 개설 한도를 초과했어요.", 409),
     GROUPBUY_NEW_ORGANIZER_AMOUNT_LIMIT_EXCEEDED(409_317, "신규 총대의 방당 모집 금액 한도를 초과했어요.", 409),
     GROUPBUY_ROOM_PARTICIPANT_LIMIT_EXCEEDED(409_318, "방당 참여 인원 한도를 초과했어요.", 409),
+    GROUPBUY_PARTICIPATION_RESTRICTED(403_319, "거래 제한 상태에서는 함께 사기에 참여할 수 없어요.", 403),
+    SETTLEMENT_TRANSFER_NOT_FOUND(404_320, "정산 이체 정보를 찾을 수 없어요.", 404),
+    USER_TRANSACTION_RESTRICTION_NOT_FOUND(404_321, "거래 제한 정보를 찾을 수 없어요.", 404),
+    USER_TRANSACTION_RESTRICTION_NOT_ACTIVE(409_322, "해제할 수 없는 거래 제한 상태예요.", 409),
+    GROUPBUY_ROOM_OPENING_RESTRICTED(403_323, "거래 위험 보류 상태에서는 방을 개설할 수 없어요.", 403),
+    SETTLEMENT_TRANSFER_UNPAID_NOT_ALLOWED(409_324, "미납 처리할 수 없는 정산 이체 상태예요.", 409),
 
     // Payment(350~399)
     PAYMENT_INVALID_QUANTITY(400_350, "참여 수량이 올바르지 않습니다.", 400),

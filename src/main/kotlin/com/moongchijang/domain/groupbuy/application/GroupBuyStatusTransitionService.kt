@@ -7,11 +7,14 @@ import com.moongchijang.domain.participation.domain.repository.ParticipationRepo
 import com.moongchijang.domain.groupbuy.domain.entity.GroupBuyStatus
 import com.moongchijang.domain.groupbuy.domain.repository.GroupBuyRepository
 import com.moongchijang.domain.organizer.application.OrganizerProfileCommandService
+import com.moongchijang.domain.organizer.application.OrganizerTransactionHistoryCommandService
+import com.moongchijang.domain.organizer.domain.entity.OrganizerTransactionOutcome
 import com.moongchijang.domain.store.domain.repository.StoreStaffRepository
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import com.moongchijang.global.time.kstNow
+import com.moongchijang.global.time.TimePolicy
 import java.time.Clock
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -28,6 +31,7 @@ class GroupBuyStatusTransitionService(
     private val notificationEventPublisher: NotificationEventPublisher,
     private val adminDiscordAlertService: AdminDiscordAlertService,
     private val organizerProfileCommandService: OrganizerProfileCommandService,
+    private val organizerTransactionHistoryCommandService: OrganizerTransactionHistoryCommandService,
     private val transactionManager: PlatformTransactionManager,
     private val clock: Clock,
     @Value("\${groupbuy.status-transition.batch-size:500}")
@@ -96,6 +100,11 @@ class GroupBuyStatusTransitionService(
             when (groupBuy.status) {
                 GroupBuyStatus.IN_PROGRESS -> {
                     groupBuy.transitionToFailedByDeadline(now)
+                    organizerTransactionHistoryCommandService.record(
+                        groupBuy,
+                        OrganizerTransactionOutcome.UNFULFILLED,
+                        now.toStorageTime(),
+                    )
                     closeParticipationsAfterRecruitmentDeadline(groupBuy.id, now)
                     val participantUserIds = participationRepository.findDistinctUserIdsByGroupBuyId(groupBuy.id)
                     publishApplyGroupBuyFailedEvent(groupBuy.id, participantUserIds, now)
@@ -110,6 +119,11 @@ class GroupBuyStatusTransitionService(
                 GroupBuyStatus.ACHIEVED -> {
                     groupBuy.transitionToCompletedByDeadline(now)
                     groupBuy.organizer?.id?.let { organizerProfileCommandService.recordCompletedRoom(it, now) }
+                    organizerTransactionHistoryCommandService.record(
+                        groupBuy,
+                        OrganizerTransactionOutcome.COMPLETED,
+                        now.toStorageTime(),
+                    )
                     achievedToCompleted++
                 }
                 else -> Unit
@@ -127,6 +141,11 @@ class GroupBuyStatusTransitionService(
         TransactionTemplate(transactionManager).apply {
             propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW
         }
+
+    private fun LocalDateTime.toStorageTime(): LocalDateTime =
+        atZone(TimePolicy.BUSINESS_ZONE_ID)
+            .withZoneSameInstant(TimePolicy.STORAGE_ZONE_ID)
+            .toLocalDateTime()
 
     private fun publishApplyGroupBuyFailedEvent(groupBuyId: Long, participantUserIds: List<Long>, occurredAt: LocalDateTime) {
         if (participantUserIds.isEmpty()) return

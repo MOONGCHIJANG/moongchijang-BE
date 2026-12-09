@@ -14,6 +14,7 @@ import com.moongchijang.domain.participation.domain.repository.ParticipationRepo
 import com.moongchijang.domain.payment.domain.entity.PaymentOrderStatus
 import com.moongchijang.domain.payment.domain.repository.PaymentOrderRepository
 import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicyService
+import com.moongchijang.domain.participation.application.UnpaidRestrictionService
 import com.moongchijang.domain.user.domain.repository.UserRepository
 import com.moongchijang.global.exception.CustomException
 import com.moongchijang.global.exception.ErrorCode
@@ -32,6 +33,7 @@ class TogetherBuyParticipationCommandService(
     private val userRepository: UserRepository,
     private val organizerOpeningPolicyService: OrganizerOpeningPolicyService,
     private val paymentOrderRepository: PaymentOrderRepository,
+    private val unpaidRestrictionService: UnpaidRestrictionService,
     private val roomTransitionAuditService: RoomTransitionAuditService,
     private val clock: Clock,
 ) {
@@ -43,6 +45,7 @@ class TogetherBuyParticipationCommandService(
         val groupBuy = findAvailableRoom(groupBuyId)
         val user = userRepository.findByIdAndDeletedAtIsNull(userId)
             ?: throw CustomException(ErrorCode.USER_NOT_FOUND)
+        unpaidRestrictionService.validateParticipationAllowed(userId)
         val existing = participationRepository.findByUserIdAndGroupBuyId(userId, groupBuyId)
 
         if (groupBuy.isSoloRoom && existing == null) {

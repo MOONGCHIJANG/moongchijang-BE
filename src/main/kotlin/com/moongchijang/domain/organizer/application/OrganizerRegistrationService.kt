@@ -115,6 +115,7 @@ class OrganizerRegistrationService(
         val account = organizerSettlementAccountRepository.findById(userId).orElse(null)?.apply {
             bankCode = request.bankCode
             accountNumberEncrypted = personalInfoManager.encryptSensitiveValue(normalizedAccountNumber)
+            accountNumberHash = personalInfoManager.hashSensitiveValue(normalizedAccountNumber)
             accountHolderNameEncrypted = personalInfoManager.encryptSensitiveValue(accountHolder.accountHolderName)
             provider = accountHolder.provider
             providerVerificationId = accountHolder.providerVerificationId
@@ -123,6 +124,7 @@ class OrganizerRegistrationService(
             userId = userId,
             bankCode = request.bankCode,
             accountNumberEncrypted = personalInfoManager.encryptSensitiveValue(normalizedAccountNumber),
+            accountNumberHash = personalInfoManager.hashSensitiveValue(normalizedAccountNumber),
             accountHolderNameEncrypted = personalInfoManager.encryptSensitiveValue(accountHolder.accountHolderName),
             provider = accountHolder.provider,
             providerVerificationId = accountHolder.providerVerificationId,

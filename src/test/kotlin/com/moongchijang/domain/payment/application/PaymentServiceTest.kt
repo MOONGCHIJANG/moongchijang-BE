@@ -8,6 +8,7 @@ import com.moongchijang.domain.groupbuy.infrastructure.lock.RedisLockUtil
 import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicyService
 import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicy
 import com.moongchijang.domain.organizer.application.OrganizerProfileCommandService
+import com.moongchijang.domain.organizer.application.OrganizerTransactionHistoryCommandService
 import com.moongchijang.domain.favorite.domain.repository.FavoriteRepository
 import com.moongchijang.domain.notification.application.discord.AdminDiscordAlertService
 import com.moongchijang.domain.notification.application.NotificationEventPublisher
@@ -16,6 +17,7 @@ import com.moongchijang.domain.participation.domain.entity.ParticipationCancelRe
 import com.moongchijang.domain.participation.domain.entity.OwnerRefundReviewStatus
 import com.moongchijang.domain.participation.domain.entity.ParticipationStatus
 import com.moongchijang.domain.participation.domain.repository.ParticipationRepository
+import com.moongchijang.domain.participation.application.UnpaidRestrictionService
 import com.moongchijang.domain.payment.application.dto.CancelParticipationRequest
 import com.moongchijang.domain.payment.application.dto.CompletePortOnePaymentRequest
 import com.moongchijang.domain.payment.application.dto.CreatePaymentOrderRequest
@@ -86,10 +88,16 @@ class PaymentServiceTest {
     private lateinit var participationRepository: ParticipationRepository
 
     @Mock
+    private lateinit var unpaidRestrictionService: UnpaidRestrictionService
+
+    @Mock
     private lateinit var organizerOpeningPolicyService: OrganizerOpeningPolicyService
 
     @Mock
     private lateinit var organizerProfileCommandService: OrganizerProfileCommandService
+
+    @Mock
+    private lateinit var organizerTransactionHistoryCommandService: OrganizerTransactionHistoryCommandService
 
     @Mock
     private lateinit var favoriteRepository: FavoriteRepository
@@ -149,8 +157,10 @@ class PaymentServiceTest {
             groupBuyRepository = groupBuyRepository,
             userRepository = userRepository,
             participationRepository = participationRepository,
+            unpaidRestrictionService = unpaidRestrictionService,
             organizerOpeningPolicyService = organizerOpeningPolicyService,
             organizerProfileCommandService = organizerProfileCommandService,
+            organizerTransactionHistoryCommandService = organizerTransactionHistoryCommandService,
             favoriteRepository = favoriteRepository,
             storeStaffRepository = storeStaffRepository,
             paymentOrderRepository = paymentOrderRepository,

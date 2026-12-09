@@ -7,6 +7,7 @@ import com.moongchijang.domain.groupbuy.domain.repository.GroupBuyRepository
 import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicy
 import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicyService
 import com.moongchijang.domain.organizer.application.OrganizerRegistrationService
+import com.moongchijang.domain.organizer.application.OrganizerRiskHoldService
 import com.moongchijang.domain.organizer.application.dto.OrganizerRegistrationStatusResponse
 import com.moongchijang.domain.participation.domain.entity.Participation
 import com.moongchijang.domain.participation.domain.repository.ParticipationRepository
@@ -50,6 +51,7 @@ class TogetherBuyRoomCommandServiceTest {
     private val userRepository: UserRepository = mock(UserRepository::class.java)
     private val organizerRegistrationService: OrganizerRegistrationService = mock(OrganizerRegistrationService::class.java)
     private val organizerOpeningPolicyService: OrganizerOpeningPolicyService = mock(OrganizerOpeningPolicyService::class.java)
+    private val organizerRiskHoldService: OrganizerRiskHoldService = mock(OrganizerRiskHoldService::class.java)
     private val pickupPolicyService: StorePickupPolicyService = mock(StorePickupPolicyService::class.java)
     private val roomTransitionAuditService: RoomTransitionAuditService = mock(RoomTransitionAuditService::class.java)
     private val clock = Clock.fixed(Instant.parse("2026-06-01T01:00:00Z"), ZoneOffset.UTC)
@@ -60,6 +62,7 @@ class TogetherBuyRoomCommandServiceTest {
         userRepository = userRepository,
         organizerRegistrationService = organizerRegistrationService,
         organizerOpeningPolicyService = organizerOpeningPolicyService,
+        organizerRiskHoldService = organizerRiskHoldService,
         storePickupPolicyService = pickupPolicyService,
         roomTransitionAuditService = roomTransitionAuditService,
         clock = clock,

@@ -8,6 +8,7 @@ import com.moongchijang.domain.groupbuy.domain.repository.GroupBuyRepository
 import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicy
 import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicyService
 import com.moongchijang.domain.organizer.application.OrganizerRegistrationService
+import com.moongchijang.domain.organizer.application.OrganizerRiskHoldService
 import com.moongchijang.domain.participation.domain.entity.Participation
 import com.moongchijang.domain.participation.domain.repository.ParticipationRepository
 import com.moongchijang.domain.product.domain.entity.Product
@@ -19,6 +20,7 @@ import com.moongchijang.domain.user.domain.repository.UserRepository
 import com.moongchijang.global.exception.CustomException
 import com.moongchijang.global.exception.ErrorCode
 import com.moongchijang.global.time.kstNow
+import com.moongchijang.global.time.utcNow
 import org.slf4j.MDC
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -34,6 +36,7 @@ class TogetherBuyRoomCommandService(
     private val userRepository: UserRepository,
     private val organizerRegistrationService: OrganizerRegistrationService,
     private val organizerOpeningPolicyService: OrganizerOpeningPolicyService,
+    private val organizerRiskHoldService: OrganizerRiskHoldService,
     private val storePickupPolicyService: StorePickupPolicyService,
     private val roomTransitionAuditService: RoomTransitionAuditService,
     private val clock: Clock,
@@ -43,8 +46,6 @@ class TogetherBuyRoomCommandService(
         if (!request.resaleProhibitionAgreed) {
             throw CustomException(ErrorCode.INVALID_INPUT)
         }
-        val organizer = userRepository.findWithLockByIdAndDeletedAtIsNull(userId)
-            ?: throw CustomException(ErrorCode.USER_NOT_FOUND)
         val normalizedIdempotencyKey = idempotencyKey?.trim()?.takeIf { it.isNotEmpty() }
         if (normalizedIdempotencyKey != null && normalizedIdempotencyKey.length > 100) {
             throw CustomException(ErrorCode.INVALID_INPUT)
@@ -54,6 +55,12 @@ class TogetherBuyRoomCommandService(
                 return TogetherBuyRoomCreatedResponse.from(it, it.createdAt ?: clock.kstNow())
             }
         }
+        val organizerForRiskCheck = userRepository.findByIdAndDeletedAtIsNull(userId)
+            ?: userRepository.findWithLockByIdAndDeletedAtIsNull(userId)
+            ?: throw CustomException(ErrorCode.USER_NOT_FOUND)
+        organizerRiskHoldService.validateRoomOpening(organizerForRiskCheck, clock.utcNow())
+        val organizer = userRepository.findWithLockByIdAndDeletedAtIsNull(userId)
+            ?: throw CustomException(ErrorCode.USER_NOT_FOUND)
         val product = productRepository.findWithStoreById(request.storeProductId)
             ?: throw CustomException(ErrorCode.PRODUCT_NOT_FOUND)
         val registrationStatus = organizerRegistrationService.getStatus(userId)

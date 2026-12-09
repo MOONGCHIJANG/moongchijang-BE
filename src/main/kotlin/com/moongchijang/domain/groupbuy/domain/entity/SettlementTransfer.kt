@@ -59,4 +59,12 @@ class SettlementTransfer(
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long = 0L,
-) : BaseEntity()
+) : BaseEntity() {
+    fun markUnpaid(unpaidAt: LocalDateTime) {
+        check(status == SettlementTransferStatus.PENDING || status == SettlementTransferStatus.SUBMITTED) {
+            "Only pending or submitted transfers can be marked unpaid"
+        }
+        status = SettlementTransferStatus.UNPAID
+        this.unpaidAt = unpaidAt
+    }
+}

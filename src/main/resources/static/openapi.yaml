@@ -4343,6 +4343,94 @@ paths:
 # Components
 # ─────────────────────────────────────────────────────────────────
 
+  /api/v1/organizers/{organizerId}/transaction-history:
+    get:
+      tags: [Organizer]
+      summary: 총대 거래 이력 조회
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: organizerId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: 총대 완료·미이행 이력
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiResponseOrganizerTransactionHistoryPage' }
+
+  /api/v1/users/me/transaction-restrictions:
+    get:
+      tags: [User]
+      summary: 내 거래 제한 이력 조회
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: 내 거래 제한 이력
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiResponseTransactionRestrictionPage' }
+
+  /api/v1/admin/transaction-restrictions:
+    get:
+      tags: [Admin]
+      summary: 거래 제한 대상 조회
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [ACTIVE, RELEASED], default: ACTIVE }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: 거래 제한 대상 목록
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiResponseTransactionRestrictionPage' }
+
+  /api/v1/admin/settlement-transfers/{settlementTransferId}/unpaid:
+    patch:
+      tags: [Admin]
+      summary: 정산 이체 미납 처리
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: settlementTransferId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200': { $ref: '#/components/responses/SuccessNoData' }
+
+  /api/v1/admin/transaction-restrictions/{restrictionId}/release:
+    patch:
+      tags: [Admin]
+      summary: 거래 제한 수동 해제
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: restrictionId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminTransactionRestrictionReleaseRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/SuccessNoData' }
+
 components:
 
   securitySchemes:
@@ -4376,9 +4464,11 @@ components:
     Page:
       name: page
       in: query
+      description: 페이지 번호 (1부터 시작)
       schema:
         type: integer
-        default: 0
+        minimum: 1
+        default: 1
     Size:
       name: size
       in: query
@@ -10749,4 +10839,76 @@ components:
               type: integer
               format: int64
               nullable: true
+        error: { nullable: true, example: null }
+
+    AdminTransactionRestrictionReleaseRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, maxLength: 500 }
+
+    OrganizerTransactionHistoryPage:
+      type: object
+      required: [summary, content, totalElements, totalPages, number, size]
+      properties:
+        summary:
+          type: object
+          required: [organizerUserId, completedCount, unfulfilledCount]
+          properties:
+            organizerUserId: { type: integer, format: int64 }
+            completedCount: { type: integer, format: int64 }
+            unfulfilledCount: { type: integer, format: int64 }
+        content:
+          type: array
+          items:
+            type: object
+            required: [groupBuyId, productName, outcome, occurredAt]
+            properties:
+              groupBuyId: { type: integer, format: int64 }
+              productName: { type: string }
+              outcome: { type: string, enum: [COMPLETED, UNFULFILLED] }
+              occurredAt: { type: string, format: date-time }
+        totalElements: { type: integer, format: int64 }
+        totalPages: { type: integer }
+        number: { type: integer }
+        size: { type: integer }
+
+    TransactionRestrictionPage:
+      type: object
+      required: [content, totalElements, totalPages, number, size]
+      properties:
+        content:
+          type: array
+          items:
+            type: object
+            required: [id, userId, restrictionType, reason, status, triggeredAt]
+            properties:
+              id: { type: integer, format: int64 }
+              userId: { type: integer, format: int64 }
+              nickname: { type: string, nullable: true }
+              restrictionType: { type: string, enum: [PARTICIPATION, ROOM_OPENING] }
+              reason: { type: string, enum: [UNPAID_THRESHOLD, DUPLICATE_SETTLEMENT_ACCOUNT, RAPID_ROOM_CREATION] }
+              status: { type: string, enum: [ACTIVE, RELEASED] }
+              triggeredAt: { type: string, format: date-time }
+              releasedAt: { type: string, format: date-time, nullable: true }
+              releaseReason: { type: string, nullable: true }
+        totalElements: { type: integer, format: int64 }
+        totalPages: { type: integer }
+        number: { type: integer }
+        size: { type: integer }
+
+    ApiResponseOrganizerTransactionHistoryPage:
+      type: object
+      required: [success, data, error]
+      properties:
+        success: { type: boolean, example: true }
+        data: { $ref: '#/components/schemas/OrganizerTransactionHistoryPage' }
+        error: { nullable: true, example: null }
+
+    ApiResponseTransactionRestrictionPage:
+      type: object
+      required: [success, data, error]
+      properties:
+        success: { type: boolean, example: true }
+        data: { $ref: '#/components/schemas/TransactionRestrictionPage' }
         error: { nullable: true, example: null }

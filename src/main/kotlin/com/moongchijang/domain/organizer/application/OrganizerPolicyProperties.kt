@@ -18,4 +18,10 @@ data class OrganizerPolicyProperties(
 
     @field:Min(1)
     val maxParticipants: Int = 10,
+
+    @field:Min(1)
+    val rapidRoomCreationLimit: Int = 3,
+
+    @field:Min(1)
+    val rapidRoomCreationWindowHours: Long = 24,
 )

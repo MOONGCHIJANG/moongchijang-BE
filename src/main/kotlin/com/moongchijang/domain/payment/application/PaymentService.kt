@@ -7,6 +7,8 @@ import com.moongchijang.domain.groupbuy.infrastructure.lock.RedisLockUtil
 import com.moongchijang.domain.groupbuy.application.dto.GroupBuyProgressCalculator
 import com.moongchijang.domain.organizer.application.OrganizerOpeningPolicyService
 import com.moongchijang.domain.organizer.application.OrganizerProfileCommandService
+import com.moongchijang.domain.organizer.application.OrganizerTransactionHistoryCommandService
+import com.moongchijang.domain.organizer.domain.entity.OrganizerTransactionOutcome
 import com.moongchijang.domain.favorite.domain.repository.FavoriteRepository
 import com.moongchijang.domain.notification.application.discord.AdminDiscordAlertService
 import com.moongchijang.domain.notification.application.NotificationEventPublisher
@@ -15,6 +17,7 @@ import com.moongchijang.domain.participation.domain.entity.ParticipationCancelRe
 import com.moongchijang.domain.participation.domain.entity.OwnerRefundReviewStatus
 import com.moongchijang.domain.participation.domain.entity.ParticipationStatus
 import com.moongchijang.domain.participation.domain.repository.ParticipationRepository
+import com.moongchijang.domain.participation.application.UnpaidRestrictionService
 import com.moongchijang.domain.payment.application.dto.CancelParticipationRequest
 import com.moongchijang.domain.payment.application.dto.CancelParticipationResponse
 import com.moongchijang.domain.payment.application.dto.CheckoutInfoResponse
@@ -59,8 +62,10 @@ class PaymentService(
     private val groupBuyRepository: GroupBuyRepository,
     private val userRepository: UserRepository,
     private val participationRepository: ParticipationRepository,
+    private val unpaidRestrictionService: UnpaidRestrictionService,
     private val organizerOpeningPolicyService: OrganizerOpeningPolicyService,
     private val organizerProfileCommandService: OrganizerProfileCommandService,
+    private val organizerTransactionHistoryCommandService: OrganizerTransactionHistoryCommandService,
     private val favoriteRepository: FavoriteRepository,
     private val storeStaffRepository: StoreStaffRepository,
     private val paymentOrderRepository: PaymentOrderRepository,
@@ -117,6 +122,7 @@ class PaymentService(
 
             val user = userRepository.findByIdAndDeletedAtIsNull(userId)
                 ?: throw CustomException(ErrorCode.USER_NOT_FOUND)
+            unpaidRestrictionService.validateParticipationAllowed(userId)
             val groupBuy = groupBuyRepository.findWithLockById(groupBuyId)
                 .orElseThrow { CustomException(ErrorCode.GROUPBUY_NOT_FOUND) }
 
@@ -264,7 +270,12 @@ class PaymentService(
                         elapsedMs(startedAtNanos),
                     )
                 }
-                is PaymentApprovalResult.Failure -> throw CustomException(result.errorCode)
+                is PaymentApprovalResult.Failure -> {
+                    if (result.errorCode == ErrorCode.GROUPBUY_PARTICIPATION_RESTRICTED) {
+                        cancelRestrictedPayment(paymentResult, PaymentAuditSource.COMPLETE_API)
+                    }
+                    throw CustomException(result.errorCode)
+                }
             }
         } catch (e: CustomException) {
             paymentMetricsRecorder.recordApproval(SOURCE_COMPLETE_API, RESULT_FAILURE, e.errorCode.name)
@@ -362,6 +373,9 @@ class PaymentService(
                         PORTONE_STATUS_PAID,
                     )
                     is PaymentApprovalResult.Failure -> {
+                        if (approvalResult.errorCode == ErrorCode.GROUPBUY_PARTICIPATION_RESTRICTED) {
+                            cancelRestrictedPayment(paymentResult, PaymentAuditSource.WEBHOOK)
+                        }
                         paymentMetricsRecorder.recordApproval(
                             PaymentAuditSource.WEBHOOK.name,
                             RESULT_FAILURE,
@@ -544,6 +558,20 @@ class PaymentService(
         }
 
         val userId = order.user.id ?: throw CustomException(ErrorCode.USER_NOT_FOUND)
+        if (unpaidRestrictionService.isParticipationRestricted(userId)) {
+            val previousStatus = order.status
+            order.fail(clock.utcNow())
+            paymentOrderRepository.save(order)
+            recordPaymentFailure(
+                source = source,
+                order = order,
+                paymentResult = paymentResult,
+                previousOrderStatus = previousStatus,
+                currentOrderStatus = order.status,
+                reason = ErrorCode.GROUPBUY_PARTICIPATION_RESTRICTED.name,
+            )
+            return PaymentApprovalResult.Failure(ErrorCode.GROUPBUY_PARTICIPATION_RESTRICTED)
+        }
         validateNotParticipated(userId, order.groupBuy.id)
 
         val updatedRows = groupBuyRepository.increaseCurrentQuantityIfAvailable(order.groupBuy.id, order.quantity)
@@ -593,6 +621,11 @@ class PaymentService(
         if (groupBuy.status == GroupBuyStatus.ACHIEVED && groupBuy.currentQuantity >= groupBuy.maxQuantity) {
             groupBuy.transitionToCompletedWhenMaxQuantityReached()
             groupBuy.organizer?.id?.let { organizerProfileCommandService.recordCompletedRoom(it, clock.utcNow()) }
+            organizerTransactionHistoryCommandService.record(
+                groupBuy,
+                OrganizerTransactionOutcome.COMPLETED,
+                clock.utcNow(),
+            )
         }
         val approvedAt = paymentResult.paidAt ?: clock.utcNow()
         val previousStatus = order.status
@@ -743,6 +776,34 @@ class PaymentService(
 
     private fun getPortOnePaymentOrFailOrder(paymentId: String): PortOnePaymentResult {
         return portOnePaymentPort.getPayment(paymentId)
+    }
+
+    private fun cancelRestrictedPayment(paymentResult: PortOnePaymentResult, source: PaymentAuditSource) {
+        val cancellation = portOnePaymentPort.cancelPayment(
+            paymentId = paymentResult.paymentId,
+            reason = "거래 제한으로 결제를 취소합니다.",
+        )
+        if (cancellation.status != PORTONE_STATUS_CANCELLED) {
+            throw CustomException(ErrorCode.PAYMENT_CANCEL_FAILED)
+        }
+        transactionTemplate().execute {
+            val order = paymentOrderRepository.findByOrderIdForUpdate(paymentResult.paymentId) ?: return@execute
+            if (order.status == PaymentOrderStatus.APPROVED || order.status == PaymentOrderStatus.CANCELLED) return@execute
+
+            val previousStatus = order.status
+            order.cancel(cancellation.cancelledAt ?: clock.utcNow())
+            paymentOrderRepository.save(order)
+            recordPaymentAudit(
+                source = source,
+                eventType = PaymentAuditEventType.PAYMENT_CANCELLED,
+                order = order,
+                paymentResult = cancellation,
+                previousOrderStatus = previousStatus,
+                currentOrderStatus = order.status,
+                reason = ErrorCode.GROUPBUY_PARTICIPATION_RESTRICTED.name,
+                notifyFailure = true,
+            )
+        }
     }
 
     private fun markOrderFailed(paymentId: String) {

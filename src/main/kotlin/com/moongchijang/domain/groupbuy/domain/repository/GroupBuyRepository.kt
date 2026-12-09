@@ -25,6 +25,8 @@ interface GroupBuyRepository : JpaRepository<GroupBuy, Long>, GroupBuyRepository
 
     fun countByOrganizer_IdAndStatusIn(userId: Long, statuses: Collection<GroupBuyStatus>): Int
 
+    fun countByOrganizer_IdAndCreatedAtGreaterThanEqual(userId: Long, createdAt: LocalDateTime): Long
+
     @Query(
         """
         select gb
